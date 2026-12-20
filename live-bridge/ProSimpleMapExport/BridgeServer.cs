@@ -1,3 +1,4 @@
+// Modified from Jasper0122/CLI-Anything-Arcgis-Pro (Apache-2.0). See CHANGES.md.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -7,6 +8,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
+using ArcGIS.Core.CIM;
 using ArcGIS.Core.Data;
 using ArcGIS.Desktop.Core;
 using ArcGIS.Desktop.Core.Geoprocessing;
@@ -27,10 +29,14 @@ namespace ProSimpleMapExport
     /// Uses a raw TcpListener on 127.0.0.1 (no admin / no URL-ACL needed) speaking
     /// minimal HTTP/1.1. Protocol: POST a JSON body {"command": "...", ...params}.
     /// </summary>
-    internal static class BridgeServer
+    internal static partial class BridgeServer
     {
         public const int Port = 5005;
-        public static readonly string LogPath = @"C:\Users\zongr\ProSimpleMapExport\_bridge.log";
+        public const string Version = "0.2.0";
+        internal static readonly string BaseDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cli-anything");
+        public static readonly string LogPath = Path.Combine(BaseDir, "arcgis-bridge.log");
+        private static readonly string TokenPath = Path.Combine(BaseDir, "arcgis-bridge.token");
+        private static string _token;
         private static TcpListener _listener;
         private static Thread _thread;
         private static volatile bool _running;
@@ -46,6 +52,15 @@ namespace ProSimpleMapExport
             if (_running) { Log("  already running"); return; }
             try
             {
+                Directory.CreateDirectory(BaseDir);
+                _token = File.Exists(TokenPath) ? File.ReadAllText(TokenPath).Trim() : null;
+                if (string.IsNullOrEmpty(_token) || _token.Length < 32)
+                {
+                    // First run: create a random per-user secret shared with mcp_server.py.
+                    _token = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+                    File.WriteAllText(TokenPath, _token);
+                    Log("  token created");
+                }
                 _listener = new TcpListener(IPAddress.Loopback, Port);
                 _listener.Start();
                 _running = true;
@@ -81,6 +96,8 @@ namespace ProSimpleMapExport
 
         private static void Handle(TcpClient client)
         {
+            // A stalled or oversized request must not block the single-threaded loop.
+            client.ReceiveTimeout = 10000; client.SendTimeout = 10000;
             var stream = client.GetStream();
 
             // --- read headers until CRLF CRLF ---
@@ -90,17 +107,36 @@ namespace ProSimpleMapExport
                 int b = stream.ReadByte();
                 if (b < 0) break;
                 header.Append((char)b);
+                if (header.Length > 16384) return;
                 if (header.Length >= 4 && header.ToString(header.Length - 4, 4) == "\r\n\r\n") break;
             }
 
             int contentLength = 0;
+            string tokenHdr = null, hostHdr = null; bool hasOrigin = false;
             foreach (var line in header.ToString().Split(new[] { "\r\n" }, StringSplitOptions.None))
             {
                 if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
                     int.TryParse(line.Substring("Content-Length:".Length).Trim(), out contentLength);
+                else if (line.StartsWith("X-Bridge-Token:", StringComparison.OrdinalIgnoreCase))
+                    tokenHdr = line.Substring("X-Bridge-Token:".Length).Trim();
+                else if (line.StartsWith("Host:", StringComparison.OrdinalIgnoreCase))
+                    hostHdr = line.Substring("Host:".Length).Trim().ToLowerInvariant();
+                else if (line.StartsWith("Origin:", StringComparison.OrdinalIgnoreCase))
+                    hasOrigin = true;
+            }
+            // Security: browsers always send Origin on cross-site POSTs -> reject; check Host
+            // (DNS rebinding) and a shared secret that only local files can read.
+            bool hostOk = hostHdr == "127.0.0.1:" + Port || hostHdr == "localhost:" + Port;
+            if (hasOrigin || !hostOk || !FixedTimeEquals(tokenHdr, _token))
+            {
+                Log("  request rejected (origin/host/token)");
+                var deny = Encoding.ASCII.GetBytes("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                stream.Write(deny, 0, deny.Length); stream.Flush();
+                return;
             }
 
             string body = "";
+            if (contentLength > 32 * 1024 * 1024) return;
             if (contentLength > 0)
             {
                 var buf = new byte[contentLength];
@@ -118,13 +154,20 @@ namespace ProSimpleMapExport
             var payload = Encoding.UTF8.GetBytes(json);
             var head = "HTTP/1.1 200 OK\r\n" +
                        "Content-Type: application/json; charset=utf-8\r\n" +
-                       "Access-Control-Allow-Origin: *\r\n" +
-                       $"Content-Length: {payload.Length}\r\n" +
+                                              $"Content-Length: {payload.Length}\r\n" +
                        "Connection: close\r\n\r\n";
             var headBytes = Encoding.ASCII.GetBytes(head);
             stream.Write(headBytes, 0, headBytes.Length);
             stream.Write(payload, 0, payload.Length);
             stream.Flush();
+        }
+
+        private static bool FixedTimeEquals(string a, string b)
+        {
+            if (a == null || b == null || a.Length != b.Length) return false;
+            int diff = 0;
+            for (int i = 0; i < a.Length; i++) diff |= a[i] ^ b[i];
+            return diff == 0;
         }
 
         private static string Dispatch(string body)
@@ -156,6 +199,23 @@ namespace ProSimpleMapExport
                     case "query":
                         data = QueuedTask.Run(() => (object)DoQuery(re)).GetAwaiter().GetResult();
                         break;
+                    case "list_layers":
+                        data = QueuedTask.Run(() => (object)DoListLayers(re)).GetAwaiter().GetResult();
+                        break;
+                    case "set_layer_color":
+                        data = QueuedTask.Run(() => (object)DoSetLayerColor(re)).GetAwaiter().GetResult();
+                        break;
+                    case "list_layouts": data = QueuedTask.Run(() => (object)DoListLayouts(re)).GetAwaiter().GetResult(); break;
+                    case "list_elements": data = QueuedTask.Run(() => (object)DoListElements(re)).GetAwaiter().GetResult(); break;
+                    case "move_element": data = QueuedTask.Run(() => (object)DoMoveElement(re)).GetAwaiter().GetResult(); break;
+                    case "resize_element": data = QueuedTask.Run(() => (object)DoResizeElement(re)).GetAwaiter().GetResult(); break;
+                    case "set_text_style": data = QueuedTask.Run(() => (object)DoSetTextStyle(re)).GetAwaiter().GetResult(); break;
+                    case "set_layer_labels": data = QueuedTask.Run(() => (object)DoSetLayerLabels(re)).GetAwaiter().GetResult(); break;
+                    case "get_definition": data = QueuedTask.Run(() => (object)DoGetDefinition(re)).GetAwaiter().GetResult(); break;
+                    case "set_definition": data = QueuedTask.Run(() => (object)DoSetDefinition(re)).GetAwaiter().GetResult(); break;
+                    case "undo_last": data = QueuedTask.Run(() => (object)DoUndoLast(re)).GetAwaiter().GetResult(); break;
+                    case "save_project": data = DoSaveProject(); break;
+                    case "open_layout": data = DoOpenLayout(re).GetAwaiter().GetResult(); break;
                     case "run_gp":
                         // ExecuteToolAsync manages its own threading; do NOT wrap in QueuedTask.
                         data = DoRunGp(re).GetAwaiter().GetResult();
@@ -180,7 +240,7 @@ namespace ProSimpleMapExport
             return new
             {
                 bridge = "ProSimpleMapExport",
-                version = "1.0",
+                version = Version,
                 port = Port,
                 project = proj?.Name,
                 projectPath = proj?.URI,
@@ -237,13 +297,13 @@ namespace ProSimpleMapExport
 
             var mv = MapView.Active;
             if (mv == null)
-                throw new Exception("没有活动的地图视图——请在 ArcGIS Pro 里切到一个地图标签页（不是布局）。");
+                throw new Exception("no active map view: switch to a map tab (not a layout) in ArcGIS Pro");
 
             var map = mv.Map;
             var layer = map.GetLayersAsFlattenedList().OfType<FeatureLayer>()
                 .FirstOrDefault(l => string.Equals(l.Name, layerName, StringComparison.OrdinalIgnoreCase));
             if (layer == null)
-                throw new Exception($"活动地图「{map.Name}」里找不到要素图层: {layerName}");
+                throw new Exception($"feature layer not found in active map {map.Name}: {layerName}");
 
             var span = TimeSpan.FromSeconds(1.5);
             if (!string.IsNullOrWhiteSpace(where))
@@ -273,11 +333,11 @@ namespace ProSimpleMapExport
                     .FirstOrDefault(m => string.Equals(m.Name, mapName, StringComparison.OrdinalIgnoreCase))?.GetMap();
             map ??= MapView.Active?.Map;
             map ??= Project.Current.GetItems<MapProjectItem>().FirstOrDefault()?.GetMap();
-            if (map == null) throw new Exception("工程里没有可用的地图");
+            if (map == null) throw new Exception("no map available in this project");
 
             var layer = map.GetLayersAsFlattenedList().OfType<FeatureLayer>()
                 .FirstOrDefault(l => string.Equals(l.Name, layerName, StringComparison.OrdinalIgnoreCase));
-            if (layer == null) throw new Exception($"地图「{map.Name}」里找不到要素图层: {layerName}");
+            if (layer == null) throw new Exception($"feature layer not found in map {map.Name}: {layerName}");
 
             var rows = new List<Dictionary<string, object>>();
             var qf = string.IsNullOrWhiteSpace(where) ? null : new QueryFilter { WhereClause = where };
@@ -304,11 +364,143 @@ namespace ProSimpleMapExport
             return new { map = map.Name, layer = layer.Name, where, returned = rows.Count, rows };
         }
 
+
+        // ---- symbology helpers ----
+
+        private static Map PickMap(JsonElement root)
+        {
+            Map map = null;
+            string mapName = Str(root, "map");
+            if (!string.IsNullOrWhiteSpace(mapName))
+                map = Project.Current.GetItems<MapProjectItem>()
+                    .FirstOrDefault(m => string.Equals(m.Name, mapName, StringComparison.OrdinalIgnoreCase))?.GetMap();
+            map ??= MapView.Active?.Map;
+            map ??= Project.Current.GetItems<MapProjectItem>().FirstOrDefault()?.GetMap();
+            if (map == null) throw new Exception("no map available in this project");
+            return map;
+        }
+
+        private static IEnumerable<object> DescribeSymbolLayers(CIMSymbol sym)
+        {
+            var list = new List<object>();
+            var ml = sym as CIMMultiLayerSymbol;
+            if (ml?.SymbolLayers == null) return list;
+            for (int i = 0; i < ml.SymbolLayers.Length; i++)
+            {
+                var sl = ml.SymbolLayers[i];
+                string type = sl.GetType().Name; string color = null; double? width = null;
+                if (sl is CIMSolidStroke ss) { color = ColorHex(ss.Color); width = ss.Width; }
+                else if (sl is CIMSolidFill sf) color = ColorHex(sf.Color);
+                list.Add(new { index = i, type, color, width, dash = (sl as CIMSolidStroke)?.Effects != null && (sl as CIMSolidStroke).Effects.Length > 0 ? "yes" : "no" });
+            }
+            return list;
+        }
+
+        private static string ColorHex(CIMColor c)
+        {
+            if (c is CIMRGBColor r) return $"#{(int)r.R:X2}{(int)r.G:X2}{(int)r.B:X2}";
+            return c?.GetType().Name;
+        }
+
+        private static object DoListLayers(JsonElement root)
+        {
+            var map = PickMap(root);
+            var rows = new List<object>();
+            foreach (var l in map.GetLayersAsFlattenedList())
+            {
+                string rendererType = null; IEnumerable<object> sl = null;
+                if (l is FeatureLayer fl)
+                {
+                    var def = fl.GetDefinition() as CIMFeatureLayer;
+                    rendererType = def?.Renderer?.GetType().Name;
+                    if (def?.Renderer is CIMSimpleRenderer sr) sl = DescribeSymbolLayers(sr.Symbol?.Symbol);
+                }
+                rows.Add(new { name = l.Name, type = l.GetType().Name, visible = l.IsVisible, renderer = rendererType, symbolLayers = sl });
+            }
+            return new { map = map.Name, layers = rows };
+        }
+
+        private static CIMColor ParseColor(string hex)
+        {
+            if (string.IsNullOrWhiteSpace(hex)) throw new Exception("missing 'color' (hex, e.g. #FF0000)");
+            hex = hex.Trim().TrimStart('#');
+            if (hex.Length != 6) throw new Exception("color must be 6 hex digits, e.g. #FF0000");
+            return CIMColor.CreateRGBColor(Convert.ToInt32(hex.Substring(0, 2), 16),
+                Convert.ToInt32(hex.Substring(2, 2), 16), Convert.ToInt32(hex.Substring(4, 2), 16));
+        }
+
+        // Recolors a symbol. target: "stroke" (lines/outlines, default), "fill", or "both".
+        // symbolLayerIndex (optional) limits the change to one symbol layer.
+        private static int ApplyColor(CIMSymbol sym, CIMColor color, string target, double? width, int? onlyIndex, string dash = null)
+        {
+            int changed = 0;
+            var ml = sym as CIMMultiLayerSymbol;
+            if (ml?.SymbolLayers == null) return 0;
+            for (int i = 0; i < ml.SymbolLayers.Length; i++)
+            {
+                if (onlyIndex.HasValue && onlyIndex.Value != i) continue;
+                var sl = ml.SymbolLayers[i];
+                if (sl is CIMSolidStroke ss && target != "fill") { ss.Color = color; if (width.HasValue) ss.Width = width.Value; if (dash != null) SetDash(ss, dash); changed++; }
+                else if (sl is CIMSolidFill sf && target != "stroke") { sf.Color = color; changed++; }
+                else if (sl is CIMVectorMarker vm && vm.MarkerGraphics != null)
+                    foreach (var g in vm.MarkerGraphics) changed += ApplyColor(g.Symbol, color, target == "stroke" ? "both" : target, null, null, dash);
+            }
+            return changed;
+        }
+
+        // dotted = 1 on / 2 off, dashed = 4 on / 3 off (in points, scaled by stroke width); solid removes the effect.
+        private static void SetDash(CIMSolidStroke ss, string dash)
+        {
+            if (dash == "solid") { ss.Effects = null; return; }
+            double u = Math.Max(ss.Width, 0.5);
+            var tpl = dash == "dotted" ? new double[] { 1 * u, 2 * u } : new double[] { 4 * u, 3 * u };
+            ss.Effects = new CIMGeometricEffect[] { new CIMGeometricEffectDashes { DashTemplate = tpl, LineDashEnding = LineDashEnding.NoConstraint, OffsetAlongLine = 0 } };
+        }
+
+        private static object DoSetLayerColor(JsonElement root)
+        {
+            string layerName = Str(root, "layer");
+            if (string.IsNullOrWhiteSpace(layerName)) throw new Exception("missing 'layer'");
+            var color = ParseColor(Str(root, "color"));
+            string target = (Str(root, "target") ?? "stroke").ToLowerInvariant();
+            if (target != "stroke" && target != "fill" && target != "both") throw new Exception("target must be stroke|fill|both");
+            double? width = null;
+            if (root.TryGetProperty("width", out var w) && w.ValueKind == JsonValueKind.Number) width = w.GetDouble();
+            string dash = Str(root, "dash");
+            if (dash != null && dash != "solid" && dash != "dotted" && dash != "dashed") throw new Exception("dash must be solid|dotted|dashed");
+            int? idx = null;
+            if (root.TryGetProperty("symbol_layer_index", out var si) && si.ValueKind == JsonValueKind.Number) idx = si.GetInt32();
+
+            var map = PickMap(root);
+            var fl = map.GetLayersAsFlattenedList().OfType<FeatureLayer>()
+                .FirstOrDefault(l => string.Equals(l.Name, layerName, StringComparison.OrdinalIgnoreCase));
+            if (fl == null) throw new Exception($"feature layer not found in map {map.Name}: {layerName}");
+
+            var def = (CIMFeatureLayer)fl.GetDefinition();
+            if (!(def.Renderer is CIMSimpleRenderer sr))
+                throw new Exception($"layer uses {def.Renderer?.GetType().Name}; only single-symbol renderers are supported");
+            Remember(new Backup { Kind = "layer", Name = fl.Name, Map = map.Name, Json = def.ToJson(), Note = "set_layer_color" });
+            var before = DescribeSymbolLayers(sr.Symbol?.Symbol).ToArray();
+            int changed = ApplyColor(sr.Symbol?.Symbol, color, target, width, idx, dash);
+            if (changed == 0) throw new Exception("no matching symbol layer to recolor (see list_layers symbolLayers)");
+            fl.SetDefinition(def);
+            return new { map = map.Name, layer = fl.Name, changedSymbolLayers = changed, target, before, after = DescribeSymbolLayers(sr.Symbol?.Symbol).ToArray() };
+        }
+
         private static async System.Threading.Tasks.Task<object> DoRunGp(JsonElement root)
         {
             string tool = Str(root, "tool");
             if (string.IsNullOrWhiteSpace(tool))
-                throw new Exception("missing 'tool' (例如 analysis.Buffer)");
+                throw new Exception("missing 'tool' (e.g. analysis.Buffer)");
+
+            // Tools that remove data need an explicit opt-in. Enforced here, inside Pro, so it
+            // holds for every client. It is a seat belt, not a sandbox: other tools can still edit data.
+            bool allowDestructive = root.TryGetProperty("allow_destructive", out var ad) && ad.ValueKind == JsonValueKind.True;
+            if (!allowDestructive && System.Text.RegularExpressions.Regex.IsMatch(tool, "delete|truncate|erase_?rows", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                throw new Exception($"'{tool}' can remove data and is blocked by default; ask the user, then pass allow_destructive=true");
+
+            // Never overwrite existing data unless the caller asked for it explicitly.
+            bool overwrite = root.TryGetProperty("overwrite", out var ow) && ow.ValueKind == JsonValueKind.True;
 
             // Positional parameters as a JSON array of strings.
             var values = new List<object>();
@@ -323,7 +515,7 @@ namespace ProSimpleMapExport
             // GPToolExecuteEventHandler, flags). The 5-arg CancelableProgressor overload would
             // route through eval_modal (a modal progress dialog) and NRE when called headless.
             var valueArray = Geoprocessing.MakeValueArray(values.ToArray());
-            var environments = Geoprocessing.MakeEnvironmentArray(overwriteoutput: true);
+            var environments = Geoprocessing.MakeEnvironmentArray(overwriteoutput: overwrite);
             var gpResult = await Geoprocessing.ExecuteToolAsync(
                 tool, valueArray, environments,
                 (System.Threading.CancellationToken?)null,

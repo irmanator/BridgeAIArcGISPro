@@ -1,91 +1,14 @@
-# Live bridge + MCP — operate the OPEN ArcGIS Pro
+# Live bridge (developer notes)
 
-This is the part the headless CLI can't do: drive the **running** ArcGIS Pro
-session so an agent can act on the open project while the user watches.
+- `ProSimpleMapExport/`: the add-in (.NET 8, ArcGIS Pro SDK assemblies from the local Pro install).
+  `BridgeServer.cs` is the loopback server and core commands, `LayoutCommands.cs` the layout, CIM and undo commands.
+- `mcp_server.py`: stdio MCP server, standard library only.
+- `templates/`: CIM patches for `arcgis_set_definition` with `merge=true`.
 
-## Why it's needed
+Build with `dotnet build -c Release` in `ProSimpleMapExport/`; the result is `bin\Release\ProSimpleMapExport.esriAddinX`.
 
-External ArcPy can't attach to a live ArcGIS Pro (Esri's `"CURRENT"` only
-resolves inside Pro's own process). So the bridge runs **inside** Pro as a .NET
-add-in, hosting a tiny loopback HTTP server. An external MCP server forwards an
-agent's tool calls to it; the add-in executes them on the live project via
-`QueuedTask.Run` and returns structured JSON.
+To add a command: add a `case` in `Dispatch`, a handler (inside `QueuedTask.Run`; pane and save calls need the UI dispatcher),
+a tool and a `command_map` entry in `mcp_server.py`, then bump `version` in `Config.daml`. Call `Remember(...)` before changing anything.
 
-```
-Agent ──MCP/stdio──► mcp_server.py ──HTTP 127.0.0.1:5005─► add-in (in Pro) ─► live project
-```
-
-## Components
-
-- **`ProSimpleMapExport/`** — the ArcGIS Pro add-in (.NET 8 / Pro SDK):
-  - `BridgeServer.cs` — loopback server + command handlers (`ping`, `export_layout`, `zoom_to`, `query`, `run_gp`).
-  - `Module1.cs` — autoloads at startup and starts the bridge.
-  - `ExportLayoutButton.cs` — a ribbon button (also exports the active layout).
-  - `Config.daml` — add-in manifest (ribbon tab + module).
-- **`mcp_server.py`** — a dependency-free (stdlib-only) MCP stdio server that
-  forwards tool calls to the bridge.
-
-## Build the add-in
-
-Needs the **.NET 8 SDK** (Visual Studio optional). From `ProSimpleMapExport/`:
-
-```bat
-dotnet build -c Release
-```
-
-This compiles and packages `bin\Release\ProSimpleMapExport.esriAddinX`. The
-`PackageAddIn` MSBuild target produces a valid package: `Config.daml` at the zip
-root and the assembly under `Install\`.
-
-> Gotcha worth knowing: in a `.esriAddinX`, the DLL **must** live in an
-> `Install\` subfolder. If it sits at the root, Pro shows the ribbon UI (from
-> Config.daml) but never loads the assembly, so the module never initializes.
-
-## Install into ArcGIS Pro
-
-Close Pro, then copy the package to the well-known add-in folder and reopen Pro:
-
-```
-%USERPROFILE%\Documents\ArcGIS\AddIns\ArcGISPro\ProSimpleMapExport.esriAddinX
-```
-
-(Or double-click the `.esriAddinX` to use Esri's Add-In Manager.) On startup the
-module autoloads and the bridge listens on `127.0.0.1:5005`.
-
-## Register the MCP server
-
-With any MCP client (e.g. Claude Code):
-
-```bat
-claude mcp add arcgis-pro --scope user -- python C:\path\to\live-bridge\mcp_server.py
-```
-
-`mcp_server.py` is stdlib-only, so any Python 3 works. It forces UTF-8 stdio
-(important on non-UTF-8 locales) and tolerates a leading BOM.
-
-## MCP tools
-
-| Tool | Action on the live project |
-|---|---|
-| `arcgis_ping` | Project name, maps, layouts, active map/layout. |
-| `arcgis_export_layout` | Export a layout to a PDF (`out`, `layout?`, `dpi?`). |
-| `arcgis_zoom_to` | Zoom the active map view to `layer` (optional `where` → zoom to selection). |
-| `arcgis_query` | Query `layer` attributes (`where?`, `map?`, `limit?`) → structured rows. |
-| `arcgis_run_gp` | Run any GP tool: `tool` (e.g. `analysis.Buffer`) + `params` (positional). Outputs added to the live map. |
-
-### `run_gp` notes (learned the hard way)
-
-- Use the **non-modal** `ExecuteToolAsync` overload (CancellationToken +
-  GPToolExecuteEventHandler). The `CancelableProgressor` overload routes through
-  a modal progress dialog and throws `NullReferenceException` when called headless.
-- Pass **full dataset paths** for inputs/outputs (`…\x.gdb\fc`); layer-name
-  resolution is unreliable for background GP and fails silently.
-
-## Adding a command
-
-1. `BridgeServer.cs`: add a `case` in `Dispatch` + a `DoXxx(JsonElement)` handler
-   (run ArcGIS work inside `QueuedTask.Run`).
-2. `mcp_server.py`: add a tool to `TOOLS` and an entry in `command_map`.
-3. Bump `version` in `Config.daml` (Pro caches assemblies by id/version),
-   rebuild, redeploy, restart Pro. Re-registering the MCP server isn't needed if
-   the launch command is unchanged — just restart the MCP client.
+JSON exported by ArcPy's CIM encoder contains placeholders such as `"callout": "CIMCallout"`. Remove them before using it here.
+The DLL must sit in `Install\` inside the package, otherwise Pro shows the ribbon but never loads the code.

@@ -16,5 +16,6 @@ live-bridge/ProSimpleMapExport/obj/
 _bridge.log
 *_export.pdf
 
-# Generated demo sample data (rebuild with demos/setup_sample.py)
-demos/_sample/
+
+# Release build
+release/

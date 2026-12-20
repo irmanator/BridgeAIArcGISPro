@@ -16,6 +16,11 @@
     <Platforms>AnyCPU</Platforms>
     <Nullable>disable</Nullable>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <Version>0.2.0</Version>
+    <!-- keep build-machine paths out of the published binary -->
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 
     <!-- Where ArcGIS Pro is installed. Auto-set by the Pro SDK if present; otherwise fall back. -->

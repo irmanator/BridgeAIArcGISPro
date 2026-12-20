@@ -17,8 +17,7 @@ dependencies = ["click>=8.0"]
 # ArcGIS Pro install (run this package with its `arcgispro-py3` Python).
 
 [project.urls]
-Homepage = "https://github.com/Jasper0122/CLI-Anything-Arcgis-Pro"
-Repository = "https://github.com/Jasper0122/CLI-Anything-Arcgis-Pro"
+Upstream = "https://github.com/Jasper0122/CLI-Anything-Arcgis-Pro"
 
 [project.scripts]
 cli-anything-arcgis-pro = "cli_anything_arcgis_pro.__main__:main"

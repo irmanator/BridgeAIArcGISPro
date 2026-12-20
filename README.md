@@ -1,151 +1,87 @@
-<p align="center">
-  <img src="docs/hero.png" alt="CLI-Anything · ArcGIS Pro — an AI agent driving ArcGIS Pro to make maps" width="100%">
-</p>
+# ArcGIS Pro Live MCP
 
-<h1 align="center">CLI-Anything · ArcGIS Pro</h1>
+Atur layout ArcGIS Pro yang **sedang terbuka** dengan kalimat biasa, lewat asisten AI seperti Claude Code atau Google Antigravity.
 
-<p align="center">
-  <b>Make ArcGIS Pro agent-native.</b><br>
-  An AI agent drives ArcGIS Pro end to end — <i>data → clip → analysis → publication-ready map</i> — and you watch it happen.
-</p>
+> "Pindahkan skala ke pojok kiri bawah peta."
+> "Font judul terlalu besar, kecilkan 1 pt."
+> "Ubah garis jalan rencana jadi hijau putus-putus."
+> "Tambahkan grid koordinat tiap 30 menit."
 
-<p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
-  <img src="https://img.shields.io/badge/python-3.9+-3776AB?logo=python&logoColor=white" alt="Python 3.9+">
-  <img src="https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet&logoColor=white" alt=".NET 8">
-  <img src="https://img.shields.io/badge/ArcGIS_Pro-3.4-2C7FB8" alt="ArcGIS Pro 3.4">
-  <img src="https://img.shields.io/badge/MCP-ready-1f9d55" alt="MCP ready">
-  <a href="https://github.com/HKUDS/CLI-Anything/pull/318"><img src="https://img.shields.io/badge/CLI--Anything-PR%20%23318-orange" alt="Upstream PR #318"></a>
-  <a href="https://github.com/Jasper0122/CLI-Anything-Arcgis-Pro/stargazers"><img src="https://img.shields.io/github/stars/Jasper0122/CLI-Anything-Arcgis-Pro?style=social" alt="Stars"></a>
-</p>
+Hasilnya langsung terlihat di jendela ArcGIS Pro.
 
-<p align="center">
-  <a href="#-demo">Demo</a> ·
-  <a href="#-features">Features</a> ·
-  <a href="#-quickstart">Quickstart</a> ·
-  <a href="#-commands">Commands</a> ·
-  <a href="#-mcp-tools">MCP tools</a> ·
-  <a href="#-architecture">Architecture</a>
-</p>
+*English: an ArcGIS Pro add-in plus an MCP server that let an AI assistant inspect and edit the layout and symbology of the open project. Run `install.ps1`, restart Pro, then ask your assistant to ping ArcGIS Pro.*
 
----
+## Yang dibutuhkan
 
-> The **closed-source counterpart** to [CLI-Anything](https://github.com/HKUDS/CLI-Anything)'s QGIS harness. ArcGIS Pro is Esri's commercial GIS desktop app, so it can't be auto-generated from source — this wraps its official **ArcPy / ArcGIS Pro SDK** instead, in two complementary modes:
+- Windows dan ArcGIS Pro berlisensi. Dikembangkan dan dicoba di **ArcGIS Pro 3.5**; versi lain belum diuji.
+- Aplikasi AI yang mendukung MCP lokal (stdio): Claude Code, Google Antigravity, dan sejenisnya.
+- .NET 8 SDK, **hanya** kalau Anda membangun add-in sendiri dari kode sumber. Paket rilis sudah berisi add-in jadi.
 
-| Mode | What it drives | How |
-|---|---|---|
-| **Headless CLI** | `.aprx` projects & geodatabases on disk | `pip` package over `arcpy` |
-| **Live bridge + MCP** | the **open** ArcGIS Pro session (you watch it work) | in-process .NET add-in + MCP server |
+Python tidak perlu dipasang. Server memakai Python bawaan ArcGIS Pro.
 
-## ✨ Features
+## Pemasangan
 
-- 🗺️ **Professional cartography** — export layouts and **Map Series / map books** (ArcGIS Pro's edge over QGIS).
-- 🧰 **The whole ArcToolbox** — run any geoprocessing tool (buffer, clip, intersect, dissolve, …) via one command.
-- 🔌 **Drive the *live* session** — an agent operates the open project over MCP; results appear in the map as you watch.
-- 🤖 **Agent-native I/O** — every command speaks JSON: `{ "ok": …, "data" | "error": … }`.
-- 🧠 **Self-healing install** — the CLI re-dispatches into ArcGIS Pro's Python automatically, so it works no matter where it's installed.
-- ✅ **Tested** — `test_core` (no backend) + `test_full_e2e` (needs ArcGIS Pro).
+1. Unduh paket rilis lalu ekstrak, atau clone repositori ini.
+2. Tutup ArcGIS Pro.
+3. Buka PowerShell di folder tersebut, lalu jalankan salah satu:
 
-## 🎬 Demo
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Register Claude
+   ```
 
-A complete workflow driven **live** by an agent — data → clip → analysis → finished map — inside ArcGIS Pro through the MCP bridge:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Register Antigravity
+   ```
 
-<video src="https://github.com/user-attachments/assets/c1416209-f2bc-4d14-83a4-0d1f37b8f24c" controls muted width="100%" style="max-height:360px"></video>
+   Untuk aplikasi lain, jalankan `install.ps1` tanpa `-Register`. Skrip menampilkan potongan konfigurasi untuk disalin.
+4. Buka ulang ArcGIS Pro (dengan proyek) dan aplikasi AI Anda.
+5. Minta: **"ping ArcGIS Pro"**. Kalau nama proyek Anda muncul, pemasangan berhasil.
 
-## 🚀 Quickstart
+Untuk mencopot: `uninstall.ps1`.
 
-Install into ArcGIS Pro's bundled Python (`arcgispro-py3`), which provides ArcPy:
+## Perintah
 
-```bat
-"C:\Program Files\ArcGIS\Pro\bin\Python\envs\arcgispro-py3\python.exe" -m pip install ^
-  git+https://github.com/Jasper0122/CLI-Anything-Arcgis-Pro.git
-```
-
-```bat
-cli-anything-arcgis-pro --json info
-```
-
-> **Installed into a different Python?** (e.g. via the CLI-Hub, which uses its own interpreter.) That's fine — the command **self-dispatches** into ArcGIS Pro's `arcgispro-py3` interpreter when ArcPy isn't present. It locates Pro via common install paths, the `SOFTWARE\ESRI\ArcGISPro` registry key, or the `CLI_ANYTHING_ARCGIS_PYTHON` environment variable.
-
-**Requires** a licensed **ArcGIS Pro** install (provides ArcPy). Verified on ArcGIS Pro 3.4 / ArcPy 3.4.3 / .NET 8.
-
-For the live bridge, build & install the add-in and register the MCP server — see [`live-bridge/README.md`](live-bridge/README.md).
-
-## 🧰 Commands
-
-Headless CLI (every command takes `--json` before the subcommand):
-
-| Command | What it does |
+| Kelompok | Tool |
 |---|---|
-| `info` | ArcPy version, license level, extension availability. |
-| `project inspect / layers` | Maps, layouts, layers, data sources of an `.aprx`. |
-| `layout list / export / mapseries` | ★ Professional export: layouts + Map Series / map books. |
-| `data describe / fields / count / query / calc` | Inspect & edit feature classes and tables. |
-| `gp <tool> -a … --kw k=v` | Run **any** geoprocessing tool (the whole ArcToolbox). |
-| `batch export-layouts` | Export every layout in a project. |
+| Melihat isi | `arcgis_ping`, `arcgis_list_layouts`, `arcgis_list_elements`, `arcgis_list_layers`, `arcgis_query` |
+| Menata layout | `arcgis_move_element`, `arcgis_resize_element`, `arcgis_set_text_style`, `arcgis_open_layout` |
+| Simbol dan label | `arcgis_set_layer_color`, `arcgis_set_layer_labels` |
+| Pengaturan lain | `arcgis_get_definition`, `arcgis_set_definition` (definisi CIM mentah, termasuk grid) |
+| Batal, simpan, ekspor | `arcgis_undo_last`, `arcgis_save_project`, `arcgis_export_layout` |
+| Peta dan analisis | `arcgis_zoom_to`, `arcgis_run_gp` |
 
-```bat
-:: print-quality A0 map at 300 DPI
-cli-anything-arcgis-pro --json layout export C:\proj\city.aprx --layout "Poster" --out C:\out\poster.pdf --dpi 300
+`arcgis_zoom_to`, `arcgis_query`, `arcgis_run_gp`, dan `arcgis_set_layer_labels` belum diuji secara langsung di versi ini.
 
-:: buffer roads by 100 m
-cli-anything-arcgis-pro --json gp analysis.Buffer -a C:\d.gdb\roads -a C:\d.gdb\roads_buf --kw buffer_distance_or_field="100 Meters"
-```
+## Hal yang perlu diketahui
 
-See [`SKILL.md`](SKILL.md) for the full agent guide, and [`demos/`](demos/) for runnable end-to-end demos.
+- **Simpan sendiri.** Perubahan tidak disimpan otomatis. Coba dulu di salinan proyek.
+- **Membatalkan.** Minta "batalkan perubahan terakhir" (`arcgis_undo_last`). Riwayatnya hilang saat Pro ditutup, dan Ctrl+Z belum tentu berlaku.
+- **Geoprocessing tidak bisa dibatalkan.** Tool hapus/truncate diblokir dan data lama tidak ditimpa, kecuali asisten mengirim izin khusus. Ini pengaman dasar, bukan jaminan: tool lain tetap bisa mengubah data.
+- **Belum bisa** membuat elemen layout baru (legenda, skala batang, teks). Perintah warna hanya untuk layer bersimbol tunggal.
+- **Satuan.** Posisi memakai satuan halaman (biasanya mm) dari pojok kiri bawah; ukuran font dalam pt.
 
-## 🔌 MCP tools
+## Keamanan dan privasi
 
-With the live bridge registered, an agent can drive the **open** project:
+- Add-in hanya menerima koneksi dari komputer yang sama (`127.0.0.1:5005`), dengan token acak per pengguna di `%USERPROFILE%\.cli-anything\arcgis-bridge.token`. Permintaan dari halaman web ditolak.
+- Add-in ini sendiri tidak mengirim data ke internet. Namun apa pun yang dibaca asisten (nama layer, isi atribut, teks layout) **diteruskan ke penyedia AI yang Anda pakai**. Periksa aturan instansi sebelum memakainya pada data terbatas.
+- Asisten bertindak dengan hak akses Windows Anda. Baca dulu sebelum menyetujui perintahnya.
 
-| MCP tool | Action on the live project |
-|---|---|
-| `arcgis_ping` | Read the open project: maps, layouts, active view. |
-| `arcgis_zoom_to` | Zoom the active map to a layer (optionally a selection). |
-| `arcgis_query` | Query a layer's attributes → structured rows. |
-| `arcgis_run_gp` | Run **any** geoprocessing tool; outputs are added to the live map. |
-| `arcgis_export_layout` | Export a layout to PDF. |
+## Kalau tidak tersambung
 
-## 🧭 Architecture
+1. Pastikan ArcGIS Pro terbuka dengan sebuah proyek.
+2. Pastikan add-in muncul di **Project > Add-In Manager**. Kebijakan kantor bisa memblokir add-in tanpa tanda tangan digital.
+3. Baca log di `%USERPROFILE%\.cli-anything\arcgis-bridge.log`.
 
-```
-Agent ──MCP──► mcp_server.py ──HTTP─► in-Pro add-in ──QueuedTask─► LIVE project
-                                                                     (you watch)
-```
-
-ArcPy can't attach to a *running* ArcGIS Pro from an external process (Esri limitation). The **live bridge** sidesteps this by running an in-process add-in that exposes the open project over a local socket, wrapped as MCP tools — while the **headless CLI** stays perfect for batch/automation with no GUI.
-
-Full code-implementation flow:
-
-![Implementation flow](docs/implementation-flow.png)
-
-<sub>Source: <a href="docs/implementation-flow.canvas"><code>docs/implementation-flow.canvas</code></a> (JSON Canvas / Obsidian).</sub>
-
-## 📁 Repository layout
+## Cara kerja
 
 ```
-cli_anything_arcgis_pro/   headless ArcPy CLI (pip package)
-tests/                     test_core.py (no backend) + test_full_e2e.py (needs Pro)
-demos/                     runnable demos (headless, live bridge, full region workflow)
-live-bridge/
-  mcp_server.py            stdlib-only MCP server → in-Pro bridge
-  ProSimpleMapExport/      ArcGIS Pro .NET add-in (bridge server + export button)
-docs/                      hero image, architecture diagram (.png + .canvas)
-SKILL.md                   canonical agent skill definition
+Asisten AI --MCP/stdio--> mcp_server.py --127.0.0.1:5005--> add-in di dalam ArcGIS Pro --> proyek terbuka
 ```
 
-## 🤝 Contributing
+Repositori ini juga memuat CLI tanpa jendela (`cli_anything_arcgis_pro/`) dari proyek asal, untuk memproses `.aprx` di disk.
 
-This is a standalone harness for [CLI-Anything](https://github.com/HKUDS/CLI-Anything) (registry PR [#318](https://github.com/HKUDS/CLI-Anything/pull/318)). Issues and PRs welcome — run the tests with ArcGIS Pro's Python:
+## Lisensi dan asal
 
-```bat
-"C:\Program Files\ArcGIS\Pro\bin\Python\envs\arcgispro-py3\python.exe" -m pytest tests/
-```
+Apache-2.0, lihat [LICENSE](LICENSE). Ini turunan dari [Jasper0122/CLI-Anything-Arcgis-Pro](https://github.com/Jasper0122/CLI-Anything-Arcgis-Pro) **v0.1.0** (commit `26a7d3e`), versi yang dirilis dengan Apache-2.0. Versi asal yang lebih baru memakai lisensi berbeda (PolyForm Noncommercial) dan kodenya **tidak** dipakai di sini; jangan menyalin kode dari sana. Daftar perubahan: [CHANGES.md](CHANGES.md).
 
-## 📄 License
-
-[Apache-2.0](LICENSE), matching upstream CLI-Anything.
-
-## 🙏 Acknowledgements
-
-Built as a contribution to [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything) — *"Making ALL Software Agent-Native."* ArcGIS, ArcGIS Pro and ArcPy are trademarks of Esri; this project is an independent integration and is not affiliated with Esri.
+Proyek komunitas, tidak berafiliasi dengan Esri. ArcGIS adalah merek dagang Esri.

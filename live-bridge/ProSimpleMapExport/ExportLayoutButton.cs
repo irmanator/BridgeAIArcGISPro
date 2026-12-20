@@ -1,3 +1,4 @@
+// Modified from Jasper0122/CLI-Anything-Arcgis-Pro (Apache-2.0). See CHANGES.md.
 using System;
 using System.Linq;
 using ArcGIS.Desktop.Core;
@@ -23,8 +24,8 @@ namespace ProSimpleMapExport
             // 1) Pick an output path on the UI thread (SaveFileDialog is a WPF/UI-thread API).
             var dlg = new Microsoft.Win32.SaveFileDialog
             {
-                Title = "导出布局为 PDF",
-                Filter = "PDF 文件 (*.pdf)|*.pdf",
+                Title = "Export layout to PDF",
+                Filter = "PDF files (*.pdf)|*.pdf",
                 FileName = "layout_export.pdf",
                 OverwritePrompt = true
             };
@@ -50,7 +51,7 @@ namespace ProSimpleMapExport
                     }
 
                     if (layout == null)
-                        return "当前工程没有任何布局可以导出。";
+                        return "This project has no layout to export.";
 
                     var pdf = new PDFFormat
                     {
@@ -61,17 +62,17 @@ namespace ProSimpleMapExport
                     };
 
                     if (!pdf.ValidateOutputFilePath())
-                        return $"输出路径无效或被占用：{outPath}";
+                        return $"Output path is invalid or in use: {outPath}";
 
                     layout.Export(pdf);
-                    return $"已导出布局「{layout.Name}」→\n{outPath}";
+                    return $"Exported layout {layout.Name} to\n{outPath}";
                 });
 
-                MessageBox.Show(message, "出图");
+                MessageBox.Show(message, "AI Bridge");
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"导出失败：{ex.Message}", "出图");
+                MessageBox.Show($"Export failed: {ex.Message}", "AI Bridge");
             }
         }
     }
