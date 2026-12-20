@@ -18,7 +18,7 @@ Anda tetap bisa memakai menu ArcGIS Pro seperti biasa. Alat ini hanya menambah s
 
 Ada tiga bagian yang saling bicara di komputer yang sama:
 
-1. **Aplikasi AI Desktop, seperti Claude Code (sayangnya wajib Claude Pro), Antigravity Desktop, ChatGPT Desktop, Qwen4-A3B-35B, dll** (tempat Anda mengetik permintaan).
+1. **Aplikasi AI Desktop, seperti Claude Code (sayangnya wajib Claude Pro), Antigravity Desktop, ChatGPT Desktop, Llama, dll** (tempat Anda mengetik permintaan).
 2. **Penghubung kecil** yang dipasang oleh paket ini.
 3. **ArcGIS Pro** yang sedang terbuka, dengan satu tambahan kecil (add-in) bernama *AI Bridge*.
 
