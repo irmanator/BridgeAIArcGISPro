@@ -18,7 +18,7 @@ Anda tetap bisa memakai menu ArcGIS Pro seperti biasa. Alat ini hanya menambah s
 
 Ada tiga bagian yang saling bicara di komputer yang sama:
 
-1. **Aplikasi AI Desktop, seperti Claude Desktop, Antigravity Desktop, ChatGPT Desktop, dll** (tempat Anda mengetik permintaan).
+1. **Aplikasi AI Desktop, seperti Claude Code (sayangnya wajib Claude Pro), Antigravity Desktop, ChatGPT Desktop, Qwen4-A3B-35B, dll** (tempat Anda mengetik permintaan).
 2. **Penghubung kecil** yang dipasang oleh paket ini.
 3. **ArcGIS Pro** yang sedang terbuka, dengan satu tambahan kecil (add-in) bernama *AI Bridge*.
 
@@ -31,7 +31,7 @@ Anda tidak perlu memahami bagian 2 dan 3. Cukup ikuti langkah pemasangan di bawa
 
    | Aplikasi AI Desktop | Status | Dipakai di langkah pemasangan sebagai |
    |---|---|---|
-   | Claude Code (aplikasi di komputer, bukan situs web) | Sudah dicoba | `Claude` |
+   | Claude Code (aplikasi Claude Pro di komputer, bukan situs web) | Sudah dicoba | `Claude` |
    | Google Antigravity | Sudah dicoba | `Antigravity` |
    | ChatGPT desktop, Codex CLI, ekstensi Codex di editor kode | Menurut OpenAI mendukung; **belum dicoba** dengan alat ini | `ChatGPT` |
    | ChatGPT atau Claude yang dibuka lewat **situs web** | **Tidak bisa** | |
@@ -59,19 +59,16 @@ Di File Explorer, klik **kotak alamat** di bagian atas jendela (tempat tertulis 
 Salin **satu** baris saja, tempel di jendela tadi (klik kanan = tempel), lalu tekan **Enter**.
 
 Untuk Claude Code:
-
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Register Claude
 ```
 
 Untuk Google Antigravity:
-
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Register Antigravity
 ```
 
 Untuk ChatGPT desktop atau Codex:
-
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Register ChatGPT
 ```
@@ -127,7 +124,6 @@ Beberapa kebiasaan yang membantu:
 Masih buntu? Buka bagian [Issues](https://github.com/irmanator/BridgeAIArcGISPro/issues) di halaman ini dan tulis: versi ArcGIS Pro, aplikasi AI yang dipakai, langkah yang gagal, dan pesan error yang muncul (salin teksnya). Jangan sertakan data proyek yang bersifat rahasia.
 
 Untuk mencopot, buka jendela perintah di folder paket (langkah 3), lalu jalankan:
-
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
 ```
@@ -187,7 +183,6 @@ Belum diuji: ArcGIS Pro versi lain, komputer lain, dan geodatabase enterprise. R
 3. Baca log di `%USERPROFILE%\.cli-anything\arcgis-bridge.log`.
 
 ### Cara kerja
-
 ```
 Asisten AI --MCP/stdio--> mcp_server.py --127.0.0.1--> add-in di dalam ArcGIS Pro --> proyek terbuka
 ```
@@ -198,4 +193,4 @@ Repositori ini juga memuat CLI tanpa jendela (`cli_anything_arcgis_pro/`) dari p
 
 Apache-2.0, lihat [LICENSE](LICENSE). Ini turunan dari [Jasper0122/CLI-Anything-Arcgis-Pro](https://github.com/Jasper0122/CLI-Anything-Arcgis-Pro) **v0.1.0** (commit `26a7d3e`), versi yang dirilis dengan Apache-2.0. Versi asal yang lebih baru memakai lisensi berbeda (PolyForm Noncommercial) dan kodenya **tidak** dipakai di sini; jangan menyalin kode dari sana. Daftar perubahan: [CHANGES.md](CHANGES.md).
 
-Proyek komunitas, tidak berafiliasi dengan Esri. ArcGIS adalah merek dagang Esri.
+Proyek komunitas, tidak berafiliasi dengan ESRI. ArcGIS adalah merek dagang ESRI.
