@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace ProSimpleMapExport
+namespace BridgeAIArcGISPro
 {
     // Geoprocessing can outlast any client timeout, so every tool runs as a job: the call waits a
     // while and, if the tool is still busy, returns a job id to follow up with gp_status.

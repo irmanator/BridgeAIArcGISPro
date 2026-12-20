@@ -2,7 +2,7 @@
 using ArcGIS.Desktop.Framework;
 using ArcGIS.Desktop.Framework.Contracts;
 
-namespace ProSimpleMapExport
+namespace BridgeAIArcGISPro
 {
     /// <summary>
     /// The add-in module. ArcGIS Pro instantiates exactly one of these and keeps it
@@ -14,7 +14,7 @@ namespace ProSimpleMapExport
 
         /// <summary>Singleton accessor (id must match insertModule id in Config.daml).</summary>
         public static Module1 Current =>
-            _this ??= (Module1)FrameworkApplication.FindModule("ProSimpleMapExport_Module");
+            _this ??= (Module1)FrameworkApplication.FindModule("BridgeAIArcGISPro_Module");
 
         /// <summary>Called when the module loads (autoLoad=true → at Pro startup). Start the bridge.</summary>
         protected override bool Initialize()

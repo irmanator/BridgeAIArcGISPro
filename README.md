@@ -1,11 +1,14 @@
-# ArcGIS Pro Live MCP
+# BridgeAIArcGISPro
 
 Atur layout ArcGIS Pro yang **sedang terbuka** dengan kalimat biasa, lewat asisten AI seperti Claude Code, Google Antigravity, atau ChatGPT desktop.
 
 > "Pindahkan skala ke pojok kiri bawah peta."
 > "Font judul terlalu besar, kecilkan 1 pt."
 > "Ubah garis jalan rencana jadi hijau putus-putus."
-> "Tambahkan grid koordinat tiap 30 menit."
+> "Tambahkan legenda berlatar putih di pojok kanan bawah peta."
+> "Pasang grid koordinat tiap 30 menit, format derajat-menit."
+> "Warnai kabupaten menurut produksi padi, lima kelas."
+> "Samakan gaya semua layout dengan layout Bali."
 
 Hasilnya langsung terlihat di jendela ArcGIS Pro.
 
@@ -61,19 +64,24 @@ Untuk mencopot: `uninstall.ps1`.
 | Kelompok | Tool |
 |---|---|
 | Melihat isi | `arcgis_ping`, `arcgis_list_layouts`, `arcgis_list_elements`, `arcgis_list_layers`, `arcgis_query` |
-| Menata layout | `arcgis_move_element`, `arcgis_resize_element`, `arcgis_set_text_style` |
-| Simbol dan label | `arcgis_set_layer_color`, `arcgis_set_layer_labels` |
-| Pengaturan lain | `arcgis_get_definition`, `arcgis_set_definition` (definisi CIM mentah, termasuk grid) |
+| Menata layout | `arcgis_move_element`, `arcgis_resize_element`, `arcgis_arrange_elements` (ratakan, bagi jarak), `arcgis_set_text_style` |
+| Menambah dan mengelola elemen | `arcgis_add_element` (teks, legenda, skala batang, arah utara, garis, kotak, gambar, bingkai peta), `arcgis_delete_elements`, `arcgis_set_element` (nama, kunci, tampil, depan/belakang) |
+| Grid dan templat gaya | `arcgis_set_grid`, `arcgis_layout_style` |
+| Simbol, label, layer | `arcgis_set_layer_color`, `arcgis_set_renderer` (per nilai, bergradasi, tunggal), `arcgis_set_layer_labels`, `arcgis_set_layer_properties` (tampil, transparansi, urutan) |
+| Pengaturan lain | `arcgis_get_definition`, `arcgis_set_definition` (definisi CIM mentah, untuk hal yang belum punya perintah sendiri) |
 | Batal, simpan, ekspor | `arcgis_undo_last`, `arcgis_save_project`, `arcgis_export_layout` |
 | Tampilan | `arcgis_open_layout`, `arcgis_open_map`, `arcgis_zoom_to` |
 | Analisis | `arcgis_run_gp`, `arcgis_gp_status` (memantau atau membatalkan proses lama) |
 
+Perintah layout bisa berlaku untuk beberapa atau semua layout sekaligus, dan dibatalkan sekaligus juga. Templat gaya tersimpan di `%USERPROFILE%\.cli-anything\arcgis-styles`.
+
 ## Status pengujian
 
-Ke-20 tool diuji langsung pada versi 0.2.2 di satu komputer dengan ArcGIS Pro 3.5.3 (lisensi Advanced). Versi 0.2.3 hanya mengubah tombol Connect dan port; bagian itu diuji terpisah.
+Diuji langsung pada versi 0.4.0 di satu komputer dengan ArcGIS Pro 3.5.3 (lisensi Advanced).
 
+- **Layout, grid, simbol, layer:** tiap jenis elemen, format grid, cara klasifikasi, dan templat gaya dicoba pada layout A3 nyata, lalu dibatalkan dan dibandingkan dengan keadaan semula.
 - **Geoprocessing:** Buffer, Clip, Merge, Dissolve, Intersect, Union, Erase, SpatialJoin, Project, Select, AddField, CalculateField, Statistics, ExportFeatures. Luas atau panjang hasil utama dicocokkan dengan jawaban yang diketahui. Tool lain bisa dipanggil, tetapi belum dicoba satu per satu, dan tunduk pada tingkat lisensi Anda.
-- **Data nyata:** buffer geodesik 5 km untuk 3.306 ruas jalan (sekitar 3-5 menit), lalu clip 633 ruas, cocok dengan hitungan terpisah.
+- **Data nyata:** buffer geodesik 5 km untuk 3.306 ruas jalan (sekitar 3-6 menit), lalu clip 633 ruas, cocok dengan hitungan terpisah.
 - **Pengaman:** menimpa dan menghapus data ditolak tanpa izin khusus; nama peta, layer, atau elemen yang salah ditolak dengan pesan jelas.
 - **Undo:** definisi layer dan elemen layout kembali seperti semula.
 
@@ -85,7 +93,8 @@ Belum diuji: ArcGIS Pro versi lain, komputer lain, dan geodatabase enterprise. R
 - **Membatalkan.** Minta "batalkan perubahan terakhir" (`arcgis_undo_last`). Riwayatnya hilang saat Pro ditutup, dan Ctrl+Z belum tentu berlaku.
 - **Geoprocessing tidak bisa dibatalkan.** Tool hapus/truncate diblokir dan data lama tidak ditimpa, kecuali asisten mengirim izin khusus. Ini pengaman dasar, bukan jaminan: tool lain tetap bisa mengubah data.
 - **Selama geoprocessing berjalan**, perintah lain ditolak dengan pesan "sedang sibuk" supaya tidak tereksekusi belakangan.
-- **Belum bisa** membuat elemen layout baru (legenda, skala batang, teks). Perintah warna hanya untuk layer bersimbol tunggal.
+- **Templat gaya** mencocokkan elemen lewat nama. Samakan nama elemen antar-layout supaya hasilnya tepat.
+- **Undo hapus elemen** dan urutan mengembalikan seluruh isi layout ke keadaan sebelum perintah itu, jadi penataan manual sesudahnya ikut hilang.
 - **Satuan.** Posisi memakai satuan halaman (biasanya mm) dari pojok kiri bawah; ukuran font dalam pt.
 
 ## Keamanan dan privasi

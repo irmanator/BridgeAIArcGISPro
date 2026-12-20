@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ArcGIS defaultAssembly="ProSimpleMapExport.dll"
-        defaultNamespace="ProSimpleMapExport"
+<ArcGIS defaultAssembly="BridgeAIArcGISPro.dll"
+        defaultNamespace="BridgeAIArcGISPro"
         xmlns="http://schemas.esri.com/DADF/Registry"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://schemas.esri.com/DADF/Registry file:///C:/Program%20Files/ArcGIS/Pro/bin/ArcGIS.Desktop.Framework.xsd">
 
-  <AddInInfo id="{3a1b9c4e-7d2f-4b6a-9e1c-8f5a2d3b4c6e}" version="3.3" desktopVersion="3.4">
-    <Name>ArcGIS Pro Live MCP Bridge</Name>
+  <AddInInfo id="{8ad9155b-3c23-4f3a-82ee-087257cf0cb1}" version="4.0" desktopVersion="3.4">
+    <Name>BridgeAIArcGISPro</Name>
     <Description>Lets a local AI agent (MCP) inspect and edit the open project</Description>
     <Author>Jasper0122 (original), fork contributors</Author>
     <Company></Company>
@@ -15,26 +15,26 @@
   </AddInInfo>
 
   <modules>
-    <insertModule id="ProSimpleMapExport_Module" className="Module1" autoLoad="true" caption="AI Bridge">
+    <insertModule id="BridgeAIArcGISPro_Module" className="Module1" autoLoad="true" caption="AI Bridge">
       <tabs>
-        <tab id="ProSimpleMapExport_Tab1" caption="AI Bridge" keytip="AB">
-          <group refID="ProSimpleMapExport_Group1" />
+        <tab id="BridgeAIArcGISPro_Tab1" caption="AI Bridge" keytip="AB">
+          <group refID="BridgeAIArcGISPro_Group1" />
         </tab>
       </tabs>
       <groups>
-        <group id="ProSimpleMapExport_Group1" caption="Connection" appearsOnAddInTab="false" keytip="CN">
-          <button refID="ProSimpleMapExport_ConnectButton" size="large" />
-          <editBox refID="ProSimpleMapExport_PortEditBox" />
+        <group id="BridgeAIArcGISPro_Group1" caption="Connection" appearsOnAddInTab="false" keytip="CN">
+          <button refID="BridgeAIArcGISPro_ConnectButton" size="large" />
+          <editBox refID="BridgeAIArcGISPro_PortEditBox" />
         </group>
       </groups>
       <controls>
-        <button id="ProSimpleMapExport_ConnectButton" caption="Connect" className="ConnectButton" loadOnClick="false" keytip="C"
+        <button id="BridgeAIArcGISPro_ConnectButton" caption="Connect" className="ConnectButton" loadOnClick="false" keytip="C"
                 largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/ModifyConnection32.png">
           <tooltip heading="AI Bridge">
             Allow AI assistants on this computer to work with the open project. Click again to disconnect.<disabledText />
           </tooltip>
         </button>
-        <editBox id="ProSimpleMapExport_PortEditBox" caption="Port" className="PortEditBox" sizeString="00000000" keytip="P">
+        <editBox id="BridgeAIArcGISPro_PortEditBox" caption="Port" className="PortEditBox" sizeString="00000000" keytip="P">
           <tooltip heading="Port">
             A number from 1024 to 65535. To change it, disconnect first, type the new number, then click Connect.<disabledText />
           </tooltip>

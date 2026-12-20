@@ -3,6 +3,21 @@
 Based on Jasper0122/CLI-Anything-Arcgis-Pro v0.1.0 (commit `26a7d3e`, Apache-2.0).
 Upstream moved to PolyForm Noncommercial in commit `042ea61`; nothing from that commit or later is included.
 
+## 0.4.0
+
+**Added**
+- `arcgis_add_element`, `arcgis_delete_elements`, `arcgis_set_element`, `arcgis_arrange_elements`, `arcgis_set_grid`.
+- `arcgis_set_renderer` (unique values, graduated colors, single symbol) and `arcgis_set_layer_properties`.
+- `arcgis_layout_style`: save the look of a layout and apply it to others. Layout commands accept `layouts`.
+- `BRIDGE_AI_HOME` runs a second Pro with its own port, token and log.
+- Server instructions for MCP clients.
+
+**Changed**
+- The add-in is now called BridgeAIArcGISPro and has a new id; the installer removes the old `ProSimpleMapExport` file.
+- Undo reverts everything one command changed. A command that fails halfway is rolled back.
+- The box of a map frame no longer includes its grid labels, so margins are measured from the map edge.
+- Elements are listed from back to front. The default margin is 10 mm in any page unit.
+
 ## 0.2.3
 
 **Added**

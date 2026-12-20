@@ -3,7 +3,7 @@
   <!--
     ArcGIS Pro Add-in (Module) — targets ArcGIS Pro 3.4 (.NET 8).
     Builds with ONLY the .NET 8 SDK installed:  dotnet build -c Release
-    The PackageAddIn target below zips the output into ProSimpleMapExport.esriAddinX.
+    The PackageAddIn target below zips the output into BridgeAIArcGISPro.esriAddinX.
     Visual Studio + the ArcGIS Pro SDK VSIX are optional (templates / F5 debugging).
   -->
 
@@ -11,12 +11,12 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <OutputType>Library</OutputType>
-    <RootNamespace>ProSimpleMapExport</RootNamespace>
-    <AssemblyName>ProSimpleMapExport</AssemblyName>
+    <RootNamespace>BridgeAIArcGISPro</RootNamespace>
+    <AssemblyName>BridgeAIArcGISPro</AssemblyName>
     <Platforms>AnyCPU</Platforms>
     <Nullable>disable</Nullable>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-    <Version>0.2.3</Version>
+    <Version>0.4.0</Version>
     <!-- keep build-machine paths out of the published binary -->
     <DebugType>none</DebugType>
     <Deterministic>true</Deterministic>

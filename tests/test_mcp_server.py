@@ -49,14 +49,23 @@ def bridge(monkeypatch, tmp_path):
 
 
 def test_every_tool_reaches_a_command_the_addin_knows(bridge):
-    source = (BRIDGE / "ProSimpleMapExport" / "BridgeServer.cs").read_text(encoding="utf-8")
+    source = (BRIDGE / "BridgeAIArcGISPro" / "BridgeServer.cs").read_text(encoding="utf-8")
     known = set(re.findall(r'case "(\w+)":', source))
     tools = rpc("tools/list")["result"]["tools"]
-    assert len({t["name"] for t in tools}) == len(tools) == 20
+    assert len({t["name"] for t in tools}) == len(tools) == 28
     for t in tools:
         assert set(t["inputSchema"]["required"]) <= set(t["inputSchema"]["properties"])
         assert rpc("tools/call", name=t["name"], arguments={})["result"]["isError"] is False
         assert bridge["body"]["command"] in known, t["name"]
+
+
+def test_versions_and_instructions_match():
+    info = rpc("initialize")["result"]
+    source = (BRIDGE / "BridgeAIArcGISPro" / "BridgeServer.cs").read_text(encoding="utf-8")
+    project = (BRIDGE / "BridgeAIArcGISPro" / "BridgeAIArcGISPro.csproj").read_text(encoding="utf-8")
+    version = info["serverInfo"]["version"]
+    assert f'Version = "{version}"' in source and f"<Version>{version}<" in project
+    assert 0 < len(info["instructions"]) <= 512
 
 
 def test_forwards_token_and_arguments(bridge):

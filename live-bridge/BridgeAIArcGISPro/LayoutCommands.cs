@@ -13,22 +13,23 @@ using ArcGIS.Desktop.Framework.Threading.Tasks;
 using ArcGIS.Desktop.Layouts;
 using ArcGIS.Desktop.Mapping;
 
-namespace ProSimpleMapExport
+namespace BridgeAIArcGISPro
 {
     // Layout-focused toolkit: inspect/move/resize elements, text + label styling,
     // generic CIM get/set, undo (own backup stack) and save.
     internal static partial class BridgeServer
     {
         // ---------- undo stack ----------
-        private class Backup { public string Kind, Name, Layout, Map, Json, Note; public DateTime At; }
+        private class Backup { public string Kind, Name, Layout, Map, Json, Note; public DateTime At; public long Seq, Group; public Action Undo; }
+        private static long _seq;
         private static readonly List<Backup> UndoStack = new List<Backup>();
 
         private static bool Eq(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
         private static void Remember(Backup b)
         {
-            b.At = DateTime.Now;
-            lock (UndoStack) { UndoStack.Add(b); if (UndoStack.Count > 100) UndoStack.RemoveAt(0); }
+            b.At = DateTime.Now; b.Group = _group;
+            lock (UndoStack) { b.Seq = ++_seq; UndoStack.Add(b); if (UndoStack.Count > 1000) UndoStack.RemoveAt(0); }
             try
             {
                 var dir = Path.Combine(BaseDir, "arcgis-undo"); Directory.CreateDirectory(dir);
@@ -78,9 +79,13 @@ namespace ProSimpleMapExport
         private static double? Num(JsonElement root, string name) =>
             root.ValueKind == JsonValueKind.Object && root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : (double?)null;
 
+        /// <summary>The box a person sees. Pro counts grid labels as part of a map frame; here the frame itself is what matters.</summary>
+        private static Envelope Bounds(Element e) =>
+            e is MapFrame && e.GetRotation() == 0 && (e.GetDefinition() as CIMMapFrame)?.Frame?.Extent is Envelope f && !f.IsEmpty ? f : e.GetBounds();
+
         private static object Box(Element e)
         {
-            var b = e.GetBounds();
+            var b = Bounds(e);
             return new { x = Math.Round(b.XMin, 3), y = Math.Round(b.YMin, 3), width = Math.Round(b.Width, 3), height = Math.Round(b.Height, 3) };
         }
 
@@ -107,25 +112,26 @@ namespace ProSimpleMapExport
         {
             var layout = PickLayout(root);
             var rows = new List<object>();
-            foreach (var e in layout.GetElementsAsFlattenedList())
+            var order = DrawOrder(layout);   // Pro's own list does not follow later changes
+            foreach (var e in layout.GetElementsAsFlattenedList().OrderBy(x => order.IndexOf(x.Name) is int i && i >= 0 ? i : int.MaxValue))
             {
-                string type = e.GetType().Name; string text = null; double? fontSize = null; string font = null; string map = null; double? scale = null;
+                string type = e.GetType().Name; string mapFrame = ((e as MapSurround)?.GetDefinition() as CIMMapSurround)?.MapFrame; string text = null; double? fontSize = null; string font = null; string map = null; double? scale = null;
                 if (e is TextElement te && te.GetDefinition() is CIMGraphicElement ge && TextSym(ge.Graphic) != null)
                 {
                     text = TextOf(ge.Graphic); var ts = TextSym(ge.Graphic);
                     fontSize = ts?.Height; font = ts?.FontFamilyName + (string.IsNullOrEmpty(ts?.FontStyleName) ? "" : " " + ts.FontStyleName);
                 }
                 if (e is MapFrame mf) { map = mf.Map?.Name; scale = mf.Camera?.Scale; }
-                rows.Add(new { name = e.Name, type, box = Box(e), text, fontSize, font, map, scale });
+                rows.Add(new { name = e.Name, type, kind = KindOf(e), box = Box(e), locked = e.IsLocked, visible = e.IsVisible, mapFrame, text, fontSize, font, map, scale });
             }
             var pg = layout.GetPage();
-            return new { layout = layout.Name, pageWidth = pg.Width, pageHeight = pg.Height, elements = rows };
+            return new { layout = layout.Name, pageWidth = pg.Width, pageHeight = pg.Height, order = "back to front", elements = rows };
         }
 
         // ---------- move / resize ----------
         private static void MoveLowerLeftTo(Element e, double x, double y)
         {
-            var b = e.GetBounds();
+            var b = Bounds(e);
             e.SetX(e.GetX() + (x - b.XMin));
             e.SetY(e.GetY() + (y - b.YMin));
         }
@@ -133,32 +139,8 @@ namespace ProSimpleMapExport
         private static object DoMoveElement(JsonElement root)
         {
             var layout = PickLayout(root); var el = FindElement(layout, Str(root, "element"));
-            var before = Box(el); var b = el.GetBounds();
-            double tx = b.XMin, ty = b.YMin;
-            string place = Str(root, "place");
-            if (!string.IsNullOrWhiteSpace(place))
-            {
-                double margin = Num(root, "margin") ?? 10;
-                Envelope rel; string relName = Str(root, "relative_to");
-                if (string.IsNullOrWhiteSpace(relName)) { var pg = layout.GetPage(); rel = EnvelopeBuilderEx.CreateEnvelope(0, 0, pg.Width, pg.Height); }
-                else rel = FindElement(layout, relName).GetBounds();
-                double left = rel.XMin + margin, right = rel.XMax - margin - b.Width, bottom = rel.YMin + margin, top = rel.YMax - margin - b.Height;
-                switch (place.ToLowerInvariant())
-                {
-                    case "bottom-left": tx = left; ty = bottom; break;
-                    case "bottom-right": tx = right; ty = bottom; break;
-                    case "top-left": tx = left; ty = top; break;
-                    case "top-right": tx = right; ty = top; break;
-                    case "center": tx = rel.XMin + (rel.Width - b.Width) / 2; ty = rel.YMin + (rel.Height - b.Height) / 2; break;
-                    case "bottom-center": tx = rel.XMin + (rel.Width - b.Width) / 2; ty = bottom; break;
-                    case "top-center": tx = rel.XMin + (rel.Width - b.Width) / 2; ty = top; break;
-                    default: throw new Exception("place must be bottom-left|bottom-right|top-left|top-right|center|bottom-center|top-center");
-                }
-            }
-            if (Num(root, "x") is double x) tx = x;
-            if (Num(root, "y") is double y) ty = y;
-            if (Num(root, "dx") is double dx) tx = b.XMin + dx;
-            if (Num(root, "dy") is double dy) ty = b.YMin + dy;
+            var before = Box(el); var b = Bounds(el);
+            var (tx, ty) = Target(layout, root, b.Width, b.Height, b.XMin, b.YMin);
             Remember(new Backup { Kind = "element", Name = el.Name, Layout = layout.Name, Json = el.GetDefinition().ToJson(), Note = "move_element" });
             MoveLowerLeftTo(el, tx, ty);
             return new { layout = layout.Name, element = el.Name, before, after = Box(el) };
@@ -167,7 +149,7 @@ namespace ProSimpleMapExport
         private static object DoResizeElement(JsonElement root)
         {
             var layout = PickLayout(root); var el = FindElement(layout, Str(root, "element"));
-            var before = Box(el); var b0 = el.GetBounds();
+            var before = Box(el); var b0 = Bounds(el);
             double? w = Num(root, "width"), h = Num(root, "height"), pct = Num(root, "scale_pct");
             if (w == null && h == null && pct == null) throw new Exception("give width and/or height (page units) or scale_pct");
             if (pct.HasValue) { w = b0.Width * pct.Value / 100; h = b0.Height * pct.Value / 100; }
@@ -285,8 +267,29 @@ namespace ProSimpleMapExport
         // ---------- undo / save / open ----------
         private static object DoUndoLast(JsonElement root)
         {
-            Backup b;
-            lock (UndoStack) { if (UndoStack.Count == 0) throw new Exception("nothing to undo (stack is per Pro session)"); b = UndoStack[UndoStack.Count - 1]; UndoStack.RemoveAt(UndoStack.Count - 1); }
+            var undone = new List<object>(); long group = -1; int failed = 0;
+            while (true)
+            {   // everything one command changed is undone together
+                Backup b;
+                lock (UndoStack)
+                {
+                    if (UndoStack.Count == 0 && undone.Count == 0) throw new Exception("nothing to undo (stack is per Pro session)");
+                    if (UndoStack.Count == 0 || (undone.Count > 0 && UndoStack[^1].Group != group)) break;
+                    b = UndoStack[^1]; UndoStack.RemoveAt(UndoStack.Count - 1);
+                }
+                group = b.Group;
+                string error = null;
+                try { Restore(b); } catch (Exception ex) { error = ex.Message; failed++; }
+                undone.Add(new { restored = b.Kind + ":" + b.Name, where = b.Layout ?? b.Map, undid = b.Note, at = b.At.ToString("HH:mm:ss"), error });
+            }
+            if (failed == undone.Count) throw new Exception("undo failed: " + JsonSerializer.Serialize(undone));
+            int left; lock (UndoStack) left = UndoStack.Select(x => x.Group).Distinct().Count();
+            return new { undone, failed, remaining = left };
+        }
+
+        private static void Restore(Backup b)
+        {
+            if (b.Undo != null) { b.Undo(); return; }
             var obj = CIMObject.FromJson(b.Json);
             if (b.Kind == "layer")
             {
@@ -294,14 +297,8 @@ namespace ProSimpleMapExport
                 var lyr = map.GetLayersAsFlattenedList().FirstOrDefault(x => Eq(x.Name, b.Name)) ?? throw new Exception("layer not found: " + b.Name);
                 lyr.SetDefinition((CIMBaseLayer)obj);
             }
-            else
-            {
-                var layout = Project.Current.GetItems<LayoutProjectItem>().FirstOrDefault(i => Eq(i.Name, b.Layout))?.GetLayout() ?? throw new Exception("layout not found: " + b.Layout);
-                if (b.Kind == "layout") layout.SetDefinition((CIMLayout)obj);
-                else FindElement(layout, b.Name).SetDefinition((CIMElement)obj);
-            }
-            int left; lock (UndoStack) left = UndoStack.Count;
-            return new { restored = b.Kind + ":" + b.Name, undid = b.Note, at = b.At.ToString("HH:mm:ss"), remaining = left };
+            else if (b.Kind == "layout") LayoutByName(b.Layout).SetDefinition((CIMLayout)obj);
+            else FindElement(LayoutByName(b.Layout), b.Name).SetDefinition((CIMElement)obj);
         }
 
         private static object DoSaveProject()

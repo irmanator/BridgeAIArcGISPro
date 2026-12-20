@@ -16,7 +16,7 @@ using ArcGIS.Desktop.Framework.Threading.Tasks;
 using ArcGIS.Desktop.Layouts;
 using ArcGIS.Desktop.Mapping;
 
-namespace ProSimpleMapExport
+namespace BridgeAIArcGISPro
 {
     /// <summary>
     /// In-process bridge: a tiny loopback HTTP server that lets an EXTERNAL process
@@ -32,8 +32,10 @@ namespace ProSimpleMapExport
     internal static partial class BridgeServer
     {
         public static int Port => BridgeSettings.Port;
-        public const string Version = "0.2.3";
-        internal static readonly string BaseDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cli-anything");
+        public const string Version = "0.4.0";
+        // BRIDGE_AI_HOME gives a second Pro (e.g. for tests) its own port, token and log.
+        internal static readonly string BaseDir = Environment.GetEnvironmentVariable("BRIDGE_AI_HOME") is string home && Path.IsPathFullyQualified(home)
+            ? Path.GetFullPath(home) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cli-anything");
         public static readonly string LogPath = Path.Combine(BaseDir, "arcgis-bridge.log");
         private static readonly string TokenPath = Path.Combine(BaseDir, "arcgis-bridge.token");
         private static string _token;
@@ -199,7 +201,7 @@ namespace ProSimpleMapExport
                 if (command != "gp_status" && BusyJob(TimeSpan.FromSeconds(command == "ping" ? 2 : 10)) is GpJob busy)
                 {
                     if (command == "ping")
-                        return Json(true, new { bridge = "ProSimpleMapExport", version = Version, port = Port, project = (string)null, busy = true, job_id = busy.Id, tool = busy.Tool, progress = busy.Progress }, null);
+                        return Json(true, new { bridge = "BridgeAIArcGISPro", version = Version, port = Port, project = (string)null, busy = true, job_id = busy.Id, tool = busy.Tool, progress = busy.Progress }, null);
                     return Json(false, null, $"ArcGIS Pro is busy with geoprocessing job {busy.Id} ({busy.Tool}); nothing was changed. Follow it with gp_status, then try again.");
                 }
                 switch (command)
@@ -220,16 +222,24 @@ namespace ProSimpleMapExport
                         data = QueuedTask.Run(() => (object)DoListLayers(re)).GetAwaiter().GetResult();
                         break;
                     case "set_layer_color":
-                        data = QueuedTask.Run(() => (object)DoSetLayerColor(re)).GetAwaiter().GetResult();
+                        data = QueuedTask.Run(() => RunEdit(re, DoSetLayerColor)).GetAwaiter().GetResult();
                         break;
                     case "list_layouts": data = QueuedTask.Run(() => (object)DoListLayouts(re)).GetAwaiter().GetResult(); break;
                     case "list_elements": data = QueuedTask.Run(() => (object)DoListElements(re)).GetAwaiter().GetResult(); break;
-                    case "move_element": data = QueuedTask.Run(() => (object)DoMoveElement(re)).GetAwaiter().GetResult(); break;
-                    case "resize_element": data = QueuedTask.Run(() => (object)DoResizeElement(re)).GetAwaiter().GetResult(); break;
-                    case "set_text_style": data = QueuedTask.Run(() => (object)DoSetTextStyle(re)).GetAwaiter().GetResult(); break;
-                    case "set_layer_labels": data = QueuedTask.Run(() => (object)DoSetLayerLabels(re)).GetAwaiter().GetResult(); break;
+                    case "move_element": data = QueuedTask.Run(() => RunEdit(re, DoMoveElement)).GetAwaiter().GetResult(); break;
+                    case "resize_element": data = QueuedTask.Run(() => RunEdit(re, DoResizeElement)).GetAwaiter().GetResult(); break;
+                    case "set_text_style": data = QueuedTask.Run(() => RunEdit(re, DoSetTextStyle)).GetAwaiter().GetResult(); break;
+                    case "set_layer_labels": data = QueuedTask.Run(() => RunEdit(re, DoSetLayerLabels)).GetAwaiter().GetResult(); break;
                     case "get_definition": data = QueuedTask.Run(() => (object)DoGetDefinition(re)).GetAwaiter().GetResult(); break;
-                    case "set_definition": data = QueuedTask.Run(() => (object)DoSetDefinition(re)).GetAwaiter().GetResult(); break;
+                    case "set_definition": data = QueuedTask.Run(() => RunEdit(re, DoSetDefinition)).GetAwaiter().GetResult(); break;
+                    case "add_element": data = QueuedTask.Run(() => RunEdit(re, DoAddElement)).GetAwaiter().GetResult(); break;
+                    case "delete_elements": data = QueuedTask.Run(() => RunEdit(re, DoDeleteElements)).GetAwaiter().GetResult(); break;
+                    case "set_element": data = QueuedTask.Run(() => RunEdit(re, DoSetElement)).GetAwaiter().GetResult(); break;
+                    case "arrange_elements": data = QueuedTask.Run(() => RunEdit(re, DoArrangeElements)).GetAwaiter().GetResult(); break;
+                    case "set_grid": data = QueuedTask.Run(() => RunEdit(re, DoSetGrid)).GetAwaiter().GetResult(); break;
+                    case "set_renderer": data = QueuedTask.Run(() => RunEdit(re, DoSetRenderer)).GetAwaiter().GetResult(); break;
+                    case "set_layer_properties": data = QueuedTask.Run(() => RunEdit(re, DoSetLayerProperties)).GetAwaiter().GetResult(); break;
+                    case "layout_style": data = QueuedTask.Run(() => RunEdit(re, DoLayoutStyle)).GetAwaiter().GetResult(); break;
                     case "undo_last": data = QueuedTask.Run(() => (object)DoUndoLast(re)).GetAwaiter().GetResult(); break;
                     case "save_project": data = DoSaveProject(); break;
                     case "open_layout": data = DoOpenLayout(re).GetAwaiter().GetResult(); break;
@@ -258,7 +268,7 @@ namespace ProSimpleMapExport
             var proj = Project.Current;
             return new
             {
-                bridge = "ProSimpleMapExport",
+                bridge = "BridgeAIArcGISPro",
                 version = Version,
                 port = Port,
                 project = proj?.Name,
@@ -431,14 +441,15 @@ namespace ProSimpleMapExport
             var rows = new List<object>();
             foreach (var l in map.GetLayersAsFlattenedList())
             {
-                string rendererType = null; IEnumerable<object> sl = null;
+                string rendererType = null; IEnumerable<object> sl = null; List<object> classes = null;
                 if (l is FeatureLayer fl)
                 {
                     var def = fl.GetDefinition() as CIMFeatureLayer;
                     rendererType = def?.Renderer?.GetType().Name;
+                    classes = DescribeClasses(def?.Renderer);
                     if (def?.Renderer is CIMSimpleRenderer sr) sl = DescribeSymbolLayers(sr.Symbol?.Symbol);
                 }
-                rows.Add(new { name = l.Name, type = l.GetType().Name, visible = l.IsVisible, renderer = rendererType, symbolLayers = sl });
+                rows.Add(new { name = l.Name, type = l.GetType().Name, visible = l.IsVisible, transparency = l.Transparency, group = (l.Parent as Layer)?.Name, renderer = rendererType, symbolLayers = sl, classes });
             }
             return new { map = map.Name, layers = rows };
         }
@@ -501,7 +512,7 @@ namespace ProSimpleMapExport
 
             var def = (CIMFeatureLayer)fl.GetDefinition();
             if (!(def.Renderer is CIMSimpleRenderer sr))
-                throw new Exception($"layer uses {def.Renderer?.GetType().Name}; only single-symbol renderers are supported");
+                throw new Exception($"layer uses {def.Renderer?.GetType().Name}; use set_renderer (type=unique with 'colors', or type=graduated with 'ramp') instead");
             Remember(new Backup { Kind = "layer", Name = fl.Name, Map = map.Name, Json = def.ToJson(), Note = "set_layer_color" });
             var before = DescribeSymbolLayers(sr.Symbol?.Symbol).ToArray();
             int changed = ApplyColor(sr.Symbol?.Symbol, color, target, width, idx, dash);

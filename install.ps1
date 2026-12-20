@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Install ArcGIS Pro Live MCP for the current user (no admin rights needed).
+  Install BridgeAIArcGISPro for the current user (no admin rights needed).
 .EXAMPLE
   .\install.ps1                        # install, then print the MCP settings
   .\install.ps1 -Register Claude       # also register with Claude Code
@@ -15,7 +15,7 @@ param(
     [string]$CodexConfig = (Join-Path $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }) 'config.toml')
 )
 $ErrorActionPreference = 'Stop'
-$name = 'ProSimpleMapExport.esriAddinX'
+$name = 'BridgeAIArcGISPro.esriAddinX'
 $bridge = Join-Path $PSScriptRoot 'live-bridge'
 
 # 1. ArcGIS Pro
@@ -32,11 +32,11 @@ if (-not (Test-Path $addin)) {
     if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
         throw "No prebuilt $name next to this script and no .NET SDK to build it. Use the release zip, or install the .NET 8 SDK."
     }
-    $proj = Join-Path $bridge 'ProSimpleMapExport'
+    $proj = Join-Path $bridge 'BridgeAIArcGISPro'
     $addin = Join-Path $proj "bin\Release\$name"
     if (Test-Path $addin) { Remove-Item -LiteralPath $addin }
     $proDir = $pro.TrimEnd('\') + '/'
-    & dotnet build (Join-Path $proj 'ProSimpleMapExport.csproj') -c Release "-p:ArcGISProInstallDir=$proDir" | Out-Host
+    & dotnet build (Join-Path $proj 'BridgeAIArcGISPro.csproj') -c Release "-p:ArcGISProInstallDir=$proDir" | Out-Host
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $addin)) { throw 'Building the add-in failed.' }
 }
 
@@ -45,6 +45,9 @@ $server = Join-Path $InstallRoot 'arcgis-live-bridge\mcp_server.py'
 $templates = Join-Path $InstallRoot 'arcgis-templates'
 foreach ($d in $AddInDir, (Split-Path $server), $templates) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
 Copy-Item -LiteralPath $addin -Destination (Join-Path $AddInDir $name) -Force
+# Versions before 0.4 used another file name; two copies would compete for the port.
+$old = Join-Path $AddInDir 'ProSimpleMapExport.esriAddinX'
+if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old; Write-Host "Removed the old add-in: $old" }
 Copy-Item -LiteralPath (Join-Path $bridge 'mcp_server.py') -Destination $server -Force
 Copy-Item -Path (Join-Path $bridge 'templates\*.json') -Destination $templates -Force
 Write-Host "Add-in:     $(Join-Path $AddInDir $name)"

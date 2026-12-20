@@ -5,7 +5,7 @@ using System.Text.Json;
 using ArcGIS.Desktop.Framework.Contracts;
 using ArcGIS.Desktop.Framework.Dialogs;
 
-namespace ProSimpleMapExport
+namespace BridgeAIArcGISPro
 {
     /// <summary>The port, shared with mcp_server.py through arcgis-bridge.json.</summary>
     internal static class BridgeSettings

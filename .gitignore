@@ -8,8 +8,8 @@ dist/
 .venv/
 
 # .NET / ArcGIS Pro add-in build output
-live-bridge/ProSimpleMapExport/bin/
-live-bridge/ProSimpleMapExport/obj/
+live-bridge/BridgeAIArcGISPro/bin/
+live-bridge/BridgeAIArcGISPro/obj/
 *.esriAddinX
 
 # Local bridge runtime artifacts
