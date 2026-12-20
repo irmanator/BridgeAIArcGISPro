@@ -1,6 +1,6 @@
 # BridgeAIArcGISPro
 
-Atur ArcGIS Pro yang **sedang terbuka** dengan kalimat biasa. Anda mengetik permintaan ke asisten AI, lalu hasilnya langsung berubah di layar ArcGIS Pro.
+Kontrol ArcGIS Pro yang **sedang terbuka** dengan kalimat biasa. Anda mengetik permintaan ke asisten AI, lalu hasilnya langsung berubah di layar ArcGIS Pro.
 
 > "Pindahkan skala ke pojok kiri bawah peta."
 > "Font judul terlalu besar, kecilkan 1 pt."
@@ -10,7 +10,7 @@ Atur ArcGIS Pro yang **sedang terbuka** dengan kalimat biasa. Anda mengetik perm
 > "Warnai kabupaten menurut produksi padi, lima kelas."
 > "Samakan gaya semua layout dengan layout Bali."
 
-Anda tetap bisa memakai menu ArcGIS Pro seperti biasa. Alat ini hanya menambah satu cara lagi: mengetik, bukan mengklik.
+Anda tetap bisa memakai menu ArcGIS Pro seperti biasa. Alat ini hanya menambah satu cara lagi: menyuruh AI mengerjakan petamu pada ArcGIS menggunakan kalimat biasa.
 
 *English: an ArcGIS Pro add-in plus an MCP server that let an AI assistant inspect and edit the layout and symbology of the open project. Run `install.ps1`, restart Pro, then ask your assistant to ping ArcGIS Pro.*
 
@@ -18,7 +18,7 @@ Anda tetap bisa memakai menu ArcGIS Pro seperti biasa. Alat ini hanya menambah s
 
 Ada tiga bagian yang saling bicara di komputer yang sama:
 
-1. **Aplikasi AI** (tempat Anda mengetik permintaan).
+1. **Aplikasi AI Desktop, seperti Claude Desktop, Antigravity Desktop, ChatGPT Desktop, dll** (tempat Anda mengetik permintaan).
 2. **Penghubung kecil** yang dipasang oleh paket ini.
 3. **ArcGIS Pro** yang sedang terbuka, dengan satu tambahan kecil (add-in) bernama *AI Bridge*.
 
@@ -29,7 +29,7 @@ Anda tidak perlu memahami bagian 2 dan 3. Cukup ikuti langkah pemasangan di bawa
 1. **Komputer Windows dengan ArcGIS Pro** berlisensi. Dikembangkan dan dicoba di ArcGIS Pro 3.5; versi lain belum diuji.
 2. **Satu aplikasi AI yang terpasang di komputer yang sama.** Pilih salah satu:
 
-   | Aplikasi AI | Status | Dipakai di langkah pemasangan sebagai |
+   | Aplikasi AI Desktop | Status | Dipakai di langkah pemasangan sebagai |
    |---|---|---|
    | Claude Code (aplikasi di komputer, bukan situs web) | Sudah dicoba | `Claude` |
    | Google Antigravity | Sudah dicoba | `Antigravity` |
@@ -95,7 +95,7 @@ Kalau nama proyek Anda muncul di jawabannya, semuanya sudah tersambung.
 
 Biar aman, mulai dari hal kecil di layout yang sudah ada:
 
-1. Buka sebuah **layout** di ArcGIS Pro dan biarkan tetap terlihat.
+1. Buka sebuah **layout** di ArcGIS Pro dan biarkan tetap tampil di layar.
 2. Ketik: **"Tampilkan daftar layout dan elemennya."** Asisten akan menyebut nama-nama elemen (peta, judul, legenda, skala).
 3. Ketik: **"Pindahkan skala batang ke pojok kiri bawah peta."** Lihat apakah skalanya berpindah.
 4. Tidak suka hasilnya? Ketik: **"Batalkan perubahan terakhir."**
