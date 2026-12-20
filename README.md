@@ -35,7 +35,7 @@ Anda tidak perlu memahami bagian 2 dan 3. Cukup ikuti langkah pemasangan di bawa
    | Google Antigravity | Sudah dicoba | `Antigravity` |
    | ChatGPT desktop, Codex CLI, ekstensi Codex di editor kode | Menurut OpenAI mendukung; **belum dicoba** dengan alat ini | `ChatGPT` |
    | ChatGPT atau Claude yang dibuka lewat **situs web** | **Tidak bisa** | |
-   | Model lokal (LM Studio, Ollama, Qwen, dll) | Qwen lewat klien uji berhasil; aplikasinya **belum dicoba**. Lihat [Memakai model AI lokal](#memakai-model-ai-lokal-qwen-lm-studio-ollama-dan-sejenisnya) | |
+   | Model lokal (LM Studio, Ollama, Qwen, dll) | Qwen berhasil lewat llama-ui (butuh pembungkus HTTP); LM Studio dan Ollama **belum dicoba**. Lihat [Memakai model AI lokal](#memakai-model-ai-lokal-qwen-lm-studio-ollama-dan-sejenisnya) | |
 
    Sebagian aplikasi AI berbayar atau punya batas pemakaian gratis. Cek aturannya di situs masing-masing.
 3. **Proyek ArcGIS Pro yang bisa dibuka.** Sebaiknya **salinan** dulu, bukan proyek yang sedang dipakai bekerja.
@@ -144,12 +144,27 @@ Model yang berjalan di komputer sendiri, tanpa internet, **bisa** dipakai, tetap
 - Kalau jawabannya tidak menyebut alat apa pun (tidak ada tanda "memanggil arcgis_..."), anggap itu **tebakan** dan minta ulang: "Pakai tool arcgis_ping".
 - Periksa hasilnya di ArcGIS Pro, dan gunakan "Batalkan perubahan terakhir" bila perlu.
 
-**Yang belum dicoba.** Aplikasi **LM Studio**, **Ollama**, dan antarmuka web llama.cpp (llama-ui) belum diuji dengan alat ini. Dua catatan:
-
-- `install.ps1` tidak punya pilihan untuk aplikasi ini. Jalankan tanpa `-Register`, lalu salin potongan pengaturan yang ditampilkan ke menu pengaturan MCP aplikasinya.
-- Server kami berbicara lewat **stdio**. Antarmuka yang hanya menerima server **HTTP** (seperti llama-ui) belum bisa tersambung tanpa pembungkus tambahan, dan pembungkus itu belum kami sediakan.
+**Yang belum dicoba.** Aplikasi **LM Studio** dan **Ollama** belum diuji dengan alat ini. `install.ps1` tidak punya pilihan untuk aplikasi itu: jalankan tanpa `-Register`, lalu salin potongan pengaturan yang ditampilkan ke menu pengaturan MCP aplikasinya.
 
 Model yang kecil atau terlalu banyak dipangkas (kuantisasi berat) umumnya lebih sering salah memilih alat. Alat ini punya 28 perintah, jadi model yang kuat memanggil fungsi (*tool calling*) sangat membantu.
+
+### Memakai antarmuka web llama.cpp (llama-ui)
+
+llama-ui hanya bisa menyambung ke server MCP lewat **HTTP**, sedangkan server utama kami berbicara lewat stdio. Karena itu paket ini membawa pembungkus kecil, `mcp_http.py`, yang menyajikan 28 perintah yang sama lewat HTTP. Sudah diuji langsung: llama-ui dengan Qwen 35B berhasil menampilkan daftar layout dan memindahkan legenda ke pojok peta (margin terukur tepat 5,0 mm), lalu perubahan itu dibatalkan.
+
+1. Setelah menjalankan `install.ps1` (langkah 4 di atas), klik dua kali **`start-mcp-http.cmd`** di folder `%USERPROFILE%\.cli-anything`. Jendela hitam akan terbuka dan menampilkan alamatnya, `http://127.0.0.1:8766/mcp`. **Biarkan jendela itu terbuka** selama memakai llama-ui. Menutupnya menghentikan sambungan.
+2. Di llama-ui: **Settings > Enable MCP** (nyalakan), lalu tombol **+** di kotak pesan > **MCP Servers** > **Manage MCP Servers** > **Add New Server**.
+3. Isi **Server URL** dengan `http://127.0.0.1:8766/mcp`, nama bebas (misalnya `arcgis-pro`), lalu **Save**. Tulisan "28 tools available" menandakan tersambung.
+4. Buka **obrolan baru** dan mulai dengan perintah yang menyebut nama alatnya, misalnya: *"Panggil tool arcgis_list_layouts, lalu sebutkan nama layout yang ada."* Pasang juga instruksi sistem di atas (**Settings > System message**).
+5. llama-ui akan bertanya **"Allow use of … from arcgis-pro?"** setiap kali model mau memakai alat. Baca nama alatnya, lalu pilih **Allow once**. Pilih **Deny** kalau Anda tidak mengharapkannya.
+
+Hal-hal yang ditemukan saat pengujian:
+
+- **Mulailah dengan obrolan baru.** Kalau obrolan sudah berisi jawaban karangan (misalnya nama proyek palsu), Qwen cenderung mengulanginya. Dalam uji, perintah "ping ArcGIS Pro" polos di llama-ui dua kali dijawab dengan nama proyek karangan, tanpa memanggil alat, **juga setelah instruksi sistem dipasang**. Instruksi sistem membantu, tetapi yang menentukan adalah perintah yang menyebut nama alatnya. Setelah obrolan baru dengan perintah yang menyebut nama alat, Qwen memanggilnya dengan benar dan kemudian memilih sendiri `arcgis_list_elements` dan `arcgis_move_element` untuk memindahkan legenda.
+- **Waktu tunggu.** Daftar 28 alat membuat prompt sekitar 7.000 token. Di komputer uji (GPU dengan sebagian model di CPU), pesan pertama butuh sekitar 15 sampai 45 detik sebelum Qwen mulai menjawab; tiap langkah sesudahnya beberapa detik. Komputer atau model lain bisa jauh lebih lambat.
+- **Hanya halaman llama-ui di port 8082 dan 18082** (127.0.0.1 atau localhost) yang diizinkan memakai pembungkus ini. Halaman web lain ditolak. Kalau llama-ui Anda memakai port lain, jalankan `start-mcp-http.cmd --origin http://127.0.0.1:PORT` (ganti `PORT`). Ganti port pembungkus dengan `--port 9000`; alamat di llama-ui ikut diubah.
+- **Aman:** pembungkus hanya mendengarkan di komputer ini (127.0.0.1). Token add-in ArcGIS tidak pernah lewat HTTP.
+- llama-ui juga punya pilihan "server MCP lokal (stdio)" lewat opsi `--ui-mcp-proxy` pada `llama-server`. Itu belum kami coba.
 
 ## Untuk yang ingin tahu lebih detail
 

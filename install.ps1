@@ -49,6 +49,7 @@ Copy-Item -LiteralPath $addin -Destination (Join-Path $AddInDir $name) -Force
 $old = Join-Path $AddInDir 'ProSimpleMapExport.esriAddinX'
 if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old; Write-Host "Removed the old add-in: $old" }
 Copy-Item -LiteralPath (Join-Path $bridge 'mcp_server.py') -Destination $server -Force
+Copy-Item -LiteralPath (Join-Path $bridge 'mcp_http.py') -Destination (Join-Path (Split-Path $server) 'mcp_http.py') -Force
 Copy-Item -Path (Join-Path $bridge 'templates\*.json') -Destination $templates -Force
 Write-Host "Add-in:     $(Join-Path $AddInDir $name)"
 Write-Host "MCP server: $server"
@@ -56,6 +57,12 @@ Write-Host "MCP server: $server"
 # 4. MCP client. The server only needs the standard library, so ArcGIS Pro's own Python is enough.
 $python = (Join-Path $pro 'bin\Python\envs\arcgispro-py3\python.exe').Replace('\', '/')
 $serverArg = $server.Replace('\', '/')
+
+# Launcher for clients that only accept an HTTP MCP server (for example the llama.cpp web UI).
+$httpPy = Join-Path (Split-Path $server) 'mcp_http.py'
+$launcher = Join-Path $InstallRoot 'start-mcp-http.cmd'
+$cmdText = "@echo off`r`ntitle BridgeAIArcGISPro MCP over HTTP`r`n`"$($python.Replace('/', '\'))`" `"$httpPy`" %*`r`npause`r`n"
+[System.IO.File]::WriteAllText($launcher, $cmdText, (New-Object System.Text.ASCIIEncoding))
 $entry = [pscustomobject]@{ command = $python; args = @($serverArg) }
 if ($Register -eq 'Claude') {
     & claude mcp add arcgis-pro --scope user -- $python $serverArg
@@ -95,3 +102,5 @@ else {
     Write-Host ([pscustomobject]@{ mcpServers = [pscustomobject]@{ 'arcgis-pro' = $entry } } | ConvertTo-Json -Depth 5)
 }
 Write-Host "`nDone. Restart ArcGIS Pro and your AI client, open a project, then ask: ping ArcGIS Pro"
+Write-Host "HTTP-only clients (llama.cpp web UI): double-click $launcher, then add http://127.0.0.1:8766/mcp as an MCP server."
+

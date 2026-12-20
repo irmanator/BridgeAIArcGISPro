@@ -3,6 +3,13 @@
 Based on Jasper0122/CLI-Anything-Arcgis-Pro v0.1.0 (commit `26a7d3e`, Apache-2.0).
 Upstream moved to PolyForm Noncommercial in commit `042ea61`; nothing from that commit or later is included.
 
+## Unreleased
+
+**Added**
+- `live-bridge/mcp_http.py`: the same 28 tools over MCP Streamable HTTP (standard library only), for clients that cannot launch a stdio server, such as the llama.cpp web UI. Listens on 127.0.0.1:8766, checks the Host header, and refuses any Origin that is not llama-ui (ports 8082 and 18082) or one passed with `--origin`.
+- `install.ps1` copies it and writes `start-mcp-http.cmd`; `uninstall.ps1` removes both.
+- `tests/test_mcp_http.py`: 23 tests against a fake bridge.
+
 ## 0.4.0
 
 **Added**
