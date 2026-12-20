@@ -1,6 +1,6 @@
 # BridgeAIArcGISPro
 
-Atur layout ArcGIS Pro yang **sedang terbuka** dengan kalimat biasa, lewat asisten AI seperti Claude Code, Google Antigravity, atau ChatGPT desktop.
+ Kendalikan ArcGIS Pro yang **sedang terbuka** dengan kalimat biasa, lewat asisten AI seperti Claude Code, Google Antigravity, atau ChatGPT desktop.
 
 > "Pindahkan skala ke pojok kiri bawah peta."
 > "Font judul terlalu besar, kecilkan 1 pt."
