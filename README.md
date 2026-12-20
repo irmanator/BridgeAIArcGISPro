@@ -35,6 +35,7 @@ Anda tidak perlu memahami bagian 2 dan 3. Cukup ikuti langkah pemasangan di bawa
    | Google Antigravity | Sudah dicoba | `Antigravity` |
    | ChatGPT desktop, Codex CLI, ekstensi Codex di editor kode | Menurut OpenAI mendukung; **belum dicoba** dengan alat ini | `ChatGPT` |
    | ChatGPT atau Claude yang dibuka lewat **situs web** | **Tidak bisa** | |
+   | Model lokal (LM Studio, Ollama, Qwen, dll) | Qwen lewat klien uji berhasil; aplikasinya **belum dicoba**. Lihat [Memakai model AI lokal](#memakai-model-ai-lokal-qwen-lm-studio-ollama-dan-sejenisnya) | |
 
    Sebagian aplikasi AI berbayar atau punya batas pemakaian gratis. Cek aturannya di situs masing-masing.
 3. **Proyek ArcGIS Pro yang bisa dibuka.** Sebaiknya **salinan** dulu, bukan proyek yang sedang dipakai bekerja.
@@ -127,6 +128,28 @@ Untuk mencopot, buka jendela perintah di folder paket (langkah 3), lalu jalankan
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
 ```
+
+## Memakai model AI lokal (Qwen, LM Studio, Ollama, dan sejenisnya)
+
+Model yang berjalan di komputer sendiri, tanpa internet, **bisa** dipakai, tetapi lebih rewel daripada layanan berbayar.
+
+**Yang sudah dicoba.** Model Qwen 35B (llama.cpp, `llama-server`) diuji lewat klien uji sendiri, bukan lewat aplikasi chat. Lima tugas layout dan layer berhasil dan hasilnya benar: memindahkan legenda ke pojok peta, mengecilkan font judul 1 pt, mewarnai garis jalan hijau putus-putus, memasang grid 30 menit, dan menampilkan daftar elemen. Tiap tugas selesai dalam sekitar 3 sampai 16 detik, dan semuanya bisa dibatalkan.
+
+**Kelemahan yang perlu Anda tahu.** Tanpa instruksi yang tegas, model lokal kadang **tidak memanggil alat sama sekali** dan malah **mengarang jawaban**, misalnya menyebut nama proyek yang tidak ada. Dalam uji kami, perintah polos "ping ArcGIS Pro" hanya memanggil alat pada 2 dari 4 percobaan. Cara mengurangi:
+
+- Pasang **instruksi sistem** (kolom *system prompt* di aplikasi AI Anda), misalnya:
+
+  > Kamu asisten yang mengendalikan ArcGIS Pro yang sedang terbuka lewat tool. Pakai tool, jangan hanya menjelaskan. Panggil satu tool, baca hasilnya, baru lanjut. Jangan mengarang nama layout, layer, atau elemen: lihat dulu dengan arcgis_list_layouts, arcgis_list_elements, atau arcgis_list_layers. Kalau error, laporkan pesannya apa adanya.
+
+- Kalau jawabannya tidak menyebut alat apa pun (tidak ada tanda "memanggil arcgis_..."), anggap itu **tebakan** dan minta ulang: "Pakai tool arcgis_ping".
+- Periksa hasilnya di ArcGIS Pro, dan gunakan "Batalkan perubahan terakhir" bila perlu.
+
+**Yang belum dicoba.** Aplikasi **LM Studio**, **Ollama**, dan antarmuka web llama.cpp (llama-ui) belum diuji dengan alat ini. Dua catatan:
+
+- `install.ps1` tidak punya pilihan untuk aplikasi ini. Jalankan tanpa `-Register`, lalu salin potongan pengaturan yang ditampilkan ke menu pengaturan MCP aplikasinya.
+- Server kami berbicara lewat **stdio**. Antarmuka yang hanya menerima server **HTTP** (seperti llama-ui) belum bisa tersambung tanpa pembungkus tambahan, dan pembungkus itu belum kami sediakan.
+
+Model yang kecil atau terlalu banyak dipangkas (kuantisasi berat) umumnya lebih sering salah memilih alat. Alat ini punya 28 perintah, jadi model yang kuat memanggil fungsi (*tool calling*) sangat membantu.
 
 ## Untuk yang ingin tahu lebih detail
 
