@@ -15,6 +15,7 @@ Upstream moved to PolyForm Noncommercial in commit `042ea61`; nothing from that 
 - Per-user random token; requests with an `Origin` header or an unexpected `Host` are refused; CORS header removed.
 - Request size and time limits.
 - `run_gp` no longer overwrites outputs by default and blocks delete/truncate tools unless explicitly allowed.
+- A geoprocessing tool that fails is now reported to the client as an error.
 
 **Changed**
 - All user-facing text is in English. Log moved to `~/.cli-anything`.

@@ -66,6 +66,8 @@ def test_forwards_token_and_arguments(bridge):
 def test_errors_are_reported(bridge, monkeypatch):
     bridge["reply"] = {"ok": False, "error": "layout not found"}
     assert rpc("tools/call", name="arcgis_ping", arguments={})["result"]["isError"] is True
+    bridge["reply"] = {"ok": True, "data": {"succeeded": False}}
+    assert rpc("tools/call", name="arcgis_run_gp", arguments={})["result"]["isError"] is True
     bridge["status"] = 403
     assert "HTTP 403" in rpc("tools/call", name="arcgis_ping", arguments={})["result"]["content"][0]["text"]
     monkeypatch.setattr(srv, "BRIDGE_URL", "http://127.0.0.1:1/")

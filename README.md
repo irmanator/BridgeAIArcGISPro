@@ -50,7 +50,15 @@ Untuk mencopot: `uninstall.ps1`.
 | Batal, simpan, ekspor | `arcgis_undo_last`, `arcgis_save_project`, `arcgis_export_layout` |
 | Peta dan analisis | `arcgis_zoom_to`, `arcgis_run_gp` |
 
-`arcgis_zoom_to`, `arcgis_query`, `arcgis_run_gp`, dan `arcgis_set_layer_labels` belum diuji secara langsung di versi ini.
+## Status pengujian
+
+Semua 18 tool diuji langsung di ArcGIS Pro 3.5.3 (lisensi Advanced) pada proyek uji kecil.
+
+- **Geoprocessing:** Buffer, Clip, Merge, Dissolve, Intersect, Union, Erase, SpatialJoin, Project, Select, AddField, CalculateField, Statistics. Untuk Buffer, Clip, Merge, Dissolve, Intersect, Erase, dan CalculateField, luas atau panjang hasilnya dicocokkan dengan jawaban yang diketahui. `arcgis_run_gp` menerima tool lain juga, tetapi belum dicoba satu per satu, dan tetap tunduk pada tingkat lisensi Anda.
+- **Pengaman:** menimpa dan menghapus data ditolak tanpa izin khusus.
+- **Undo:** definisi layer dan elemen layout kembali persis.
+
+Belum diuji: data besar, geodatabase enterprise, ArcGIS Pro versi lain, dan komputer lain. Rencana berikutnya ada di [ROADMAP.md](ROADMAP.md).
 
 ## Hal yang perlu diketahui
 

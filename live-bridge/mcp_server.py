@@ -154,10 +154,12 @@ def handle(req):
         payload = dict(args)
         payload["command"] = cmd  # set last: arguments must not override it
         result = call_bridge(payload)
+        data = result.get("data")
+        failed = isinstance(data, dict) and data.get("succeeded") is False  # a failed GP tool is an error
         text = json.dumps(result, ensure_ascii=False, indent=2)
         return ok(rid, {
             "content": [{"type": "text", "text": text}],
-            "isError": not result.get("ok", False),
+            "isError": not result.get("ok", False) or failed,
         })
 
     if rid is not None:
