@@ -5,12 +5,14 @@
   .\install.ps1                        # install, then print the MCP settings
   .\install.ps1 -Register Claude       # also register with Claude Code
   .\install.ps1 -Register Antigravity  # also register with Google Antigravity
+  .\install.ps1 -Register ChatGPT      # ChatGPT desktop app, Codex CLI and the Codex IDE extension
 #>
 param(
-    [ValidateSet('None', 'Claude', 'Antigravity')][string]$Register = 'None',
+    [ValidateSet('None', 'Claude', 'Antigravity', 'ChatGPT')][string]$Register = 'None',
     [string]$InstallRoot = (Join-Path $env:USERPROFILE '.cli-anything'),
     [string]$AddInDir = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'ArcGIS\AddIns\ArcGISPro'),
-    [string]$AntigravityConfig = (Join-Path $env:USERPROFILE '.gemini\config\mcp_config.json')
+    [string]$AntigravityConfig = (Join-Path $env:USERPROFILE '.gemini\config\mcp_config.json'),
+    [string]$CodexConfig = (Join-Path $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $env:USERPROFILE '.codex' }) 'config.toml')
 )
 $ErrorActionPreference = 'Stop'
 $name = 'ProSimpleMapExport.esriAddinX'
@@ -67,6 +69,23 @@ elseif ($Register -eq 'Antigravity') {
     New-Item -ItemType Directory -Force -Path (Split-Path $AntigravityConfig) | Out-Null
     [IO.File]::WriteAllText($AntigravityConfig, ($cfg | ConvertTo-Json -Depth 50))   # UTF-8, no BOM
     Write-Host "Registered in $AntigravityConfig"
+}
+elseif ($Register -eq 'ChatGPT') {
+    # The ChatGPT desktop app, Codex CLI and IDE extension share this file. Only append: never rewrite the user's TOML.
+    $toml = ''
+    if (Test-Path $CodexConfig) { $toml = [IO.File]::ReadAllText($CodexConfig) }
+    if ($toml -match '(?m)^\s*\[\s*mcp_servers\s*\.\s*["'']?arcgis-pro["'']?\s*\]') {
+        Write-Warning "arcgis-pro is already in $CodexConfig; left unchanged. To register again, delete that section first."
+    }
+    else {
+        if ($toml) { Copy-Item -LiteralPath $CodexConfig -Destination "$CodexConfig.bak" -Force }
+        if ($toml -and -not $toml.EndsWith("`n")) { $toml += "`r`n" }
+        if ($toml) { $toml += "`r`n" }
+        $toml += (@('[mcp_servers.arcgis-pro]', "command = `"$python`"", "args = [`"$serverArg`"]", 'tool_timeout_sec = 180') -join "`r`n") + "`r`n"
+        New-Item -ItemType Directory -Force -Path (Split-Path $CodexConfig) | Out-Null
+        [IO.File]::WriteAllText($CodexConfig, $toml)   # UTF-8, no BOM
+        Write-Host "Registered in $CodexConfig"
+    }
 }
 else {
     Write-Host "`nAdd this to your MCP client's settings:`n"

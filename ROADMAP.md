@@ -23,6 +23,7 @@ Fokus: menata layout ArcGIS Pro dengan bahasa sehari-hari. Urutan menunjukkan pr
 
 ## 0.5: siap dipakai luas
 - [ ] Uji di ArcGIS Pro 3.4 dan 3.6, serta di komputer lain
+- [ ] Uji dengan ChatGPT desktop
 - [ ] Uji langsung otomatis yang bisa dijalankan kontributor
 - [ ] Add-in bertanda tangan digital
 - [ ] Beberapa jendela Pro sekaligus

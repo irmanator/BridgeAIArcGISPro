@@ -1,6 +1,6 @@
 # ArcGIS Pro Live MCP
 
-Atur layout ArcGIS Pro yang **sedang terbuka** dengan kalimat biasa, lewat asisten AI seperti Claude Code atau Google Antigravity.
+Atur layout ArcGIS Pro yang **sedang terbuka** dengan kalimat biasa, lewat asisten AI seperti Claude Code, Google Antigravity, atau ChatGPT desktop.
 
 > "Pindahkan skala ke pojok kiri bawah peta."
 > "Font judul terlalu besar, kecilkan 1 pt."
@@ -14,7 +14,14 @@ Hasilnya langsung terlihat di jendela ArcGIS Pro.
 ## Yang dibutuhkan
 
 - Windows dan ArcGIS Pro berlisensi. Dikembangkan dan dicoba di **ArcGIS Pro 3.5**; versi lain belum diuji.
-- Aplikasi AI yang mendukung MCP lokal (stdio): Claude Code, Google Antigravity, dan sejenisnya.
+- Aplikasi AI yang bisa menjalankan server MCP lokal (stdio) di komputer yang sama:
+
+  | Aplikasi | Status |
+  |---|---|
+  | Claude Code, Google Antigravity | Sudah dicoba |
+  | ChatGPT desktop, Codex CLI, ekstensi IDE Codex | Mendukung MCP lokal menurut OpenAI; **belum dicoba** dengan toolkit ini |
+  | ChatGPT di browser | **Tidak bisa**, hanya menerima server jarak jauh |
+
 - .NET 8 SDK, **hanya** kalau Anda membangun add-in sendiri dari kode sumber. Paket rilis sudah berisi add-in jadi.
 
 Python tidak perlu dipasang. Server memakai Python bawaan ArcGIS Pro.
@@ -31,6 +38,12 @@ Python tidak perlu dipasang. Server memakai Python bawaan ArcGIS Pro.
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\install.ps1 -Register Antigravity
    ```
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Register ChatGPT
+   ```
+
+   Pilihan `ChatGPT` berlaku untuk ChatGPT desktop, Codex CLI, dan ekstensi IDE Codex sekaligus.
 
    Untuk aplikasi lain, jalankan `install.ps1` tanpa `-Register`. Skrip menampilkan potongan konfigurasi untuk disalin.
 3. Tutup lalu buka lagi ArcGIS Pro (dengan proyek) dan aplikasi AI Anda.

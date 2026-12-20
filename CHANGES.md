@@ -11,7 +11,7 @@ Upstream moved to PolyForm Noncommercial in commit `042ea61`; nothing from that 
 - Generic CIM read/write with merge patches, and an undo stack with JSON backups.
 - Ribbon tab with a Connect toggle and a port box (locked while connected). Default port 4004, was 5005.
 - Geoprocessing runs as a job that can be followed and cancelled (`arcgis_gp_status`); `arcgis_open_map`.
-- Graticule template, installer, uninstaller, MCP server tests.
+- Graticule template, installer (Claude Code, Antigravity, ChatGPT desktop/Codex), uninstaller, MCP server tests.
 
 **Security**
 - Per-user random token; requests with an `Origin` header or an unexpected `Host` are refused; CORS header removed.
