@@ -182,7 +182,7 @@ def handle(req):
             "protocolVersion": client_ver,
             "capabilities": {"tools": {}},
             "instructions": INSTRUCTIONS,
-            "serverInfo": {"name": "BridgeAIArcGISPro", "version": "0.4.0"},
+            "serverInfo": {"name": "BridgeAIArcGISPro", "version": "0.4.1"},
         })
 
     if method in ("notifications/initialized", "initialized"):

@@ -47,7 +47,7 @@ Anda **tidak perlu** memasang Python atau .NET. Alat ini memakai Python bawaan A
 Cukup dilakukan sekali.
 
 **Langkah 1. Unduh paket.**
-Buka halaman [Releases](https://github.com/irmanator/BridgeAIArcGISPro/releases), pilih rilis terbaru, lalu klik berkas **`BridgeAIArcGISPro-0.4.0-windows.zip`** di bagian *Assets* (sekitar 150 KB).
+Buka halaman [Releases](https://github.com/irmanator/BridgeAIArcGISPro/releases), pilih rilis terbaru, lalu klik berkas **`BridgeAIArcGISPro-0.4.1-windows.zip`** di bagian *Assets* (sekitar 150 KB).
 Jangan klik "Source code (zip)" atau tombol hijau *Code*. Berkas itu hanya berisi kode sumber dan tidak bisa langsung dipasang.
 
 **Langkah 2. Ekstrak.**
@@ -188,7 +188,7 @@ Perintah layout bisa berlaku untuk beberapa atau semua layout sekaligus, dan dib
 
 ### Status pengujian
 
-Diuji langsung pada versi 0.4.0 di satu komputer dengan ArcGIS Pro 3.5.3 (lisensi Advanced).
+Diuji langsung pada versi 0.4.0 di satu komputer dengan ArcGIS Pro 3.5.3 (lisensi Advanced). Versi 0.4.1 hanya menambah pembungkus HTTP untuk llama-ui; add-in dan 28 perintahnya tidak berubah, dan pembungkus itu diuji terpisah di llama-ui dengan Qwen.
 
 - **Layout, grid, simbol, layer:** tiap jenis elemen, format grid, cara klasifikasi, dan templat gaya dicoba pada layout A3 nyata, lalu dibatalkan dan dibandingkan dengan keadaan semula.
 - **Geoprocessing:** Buffer, Clip, Merge, Dissolve, Intersect, Union, Erase, SpatialJoin, Project, Select, AddField, CalculateField, Statistics, ExportFeatures. Luas atau panjang hasil utama dicocokkan dengan jawaban yang diketahui. Tool lain bisa dipanggil, tetapi belum dicoba satu per satu, dan tunduk pada tingkat lisensi Anda.

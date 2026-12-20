@@ -32,7 +32,7 @@ namespace BridgeAIArcGISPro
     internal static partial class BridgeServer
     {
         public static int Port => BridgeSettings.Port;
-        public const string Version = "0.4.0";
+        public const string Version = "0.4.1";
         // BRIDGE_AI_HOME gives a second Pro (e.g. for tests) its own port, token and log.
         internal static readonly string BaseDir = Environment.GetEnvironmentVariable("BRIDGE_AI_HOME") is string home && Path.IsPathFullyQualified(home)
             ? Path.GetFullPath(home) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cli-anything");
