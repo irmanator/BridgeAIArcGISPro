@@ -21,7 +21,6 @@ namespace ProSimpleMapExport
         {
             BridgeServer.Log("Module1.Initialize() called");
             BridgeSettings.Load();
-            if (!BridgeSettings.Enabled) { BridgeServer.Log("  switched off in the ribbon; not started"); return base.Initialize(); }
             try { BridgeServer.Start(); }
             catch (System.Exception ex) { BridgeServer.Log("Module1: Start threw: " + ex.Message); }
             return base.Initialize();

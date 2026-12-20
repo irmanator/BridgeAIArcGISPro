@@ -40,8 +40,8 @@ Untuk mencopot: `uninstall.ps1`.
 
 ## Tab AI Bridge di ArcGIS Pro
 
-- **Connect / Connected:** mengizinkan atau memutus akses asisten. Pilihan terakhir diingat.
-- **Port:** ganti kalau 5005 dipakai program lain, lalu tekan Enter. Asisten mengikutinya sendiri. Dua jendela Pro tidak bisa memakai port yang sama.
+- **Connected / Connect:** tersambung otomatis setiap ArcGIS Pro dibuka. Klik untuk memutus akses asisten, klik lagi untuk menyambung.
+- **Port:** bawaannya 4004 dan terkunci selama tersambung. Untuk menggantinya, putuskan dulu, ketik angka baru, lalu klik Connect. Asisten mengikutinya sendiri. Dua jendela Pro tidak bisa memakai port yang sama.
 
 ## Perintah
 
@@ -57,7 +57,7 @@ Untuk mencopot: `uninstall.ps1`.
 
 ## Status pengujian
 
-Versi 0.2.2 diuji langsung di satu komputer dengan ArcGIS Pro 3.5.3 (lisensi Advanced). Ke-20 tool dipanggil.
+Ke-20 tool diuji langsung pada versi 0.2.2 di satu komputer dengan ArcGIS Pro 3.5.3 (lisensi Advanced). Versi 0.2.3 hanya mengubah tombol Connect dan port; bagian itu diuji terpisah.
 
 - **Geoprocessing:** Buffer, Clip, Merge, Dissolve, Intersect, Union, Erase, SpatialJoin, Project, Select, AddField, CalculateField, Statistics, ExportFeatures. Luas atau panjang hasil utama dicocokkan dengan jawaban yang diketahui. Tool lain bisa dipanggil, tetapi belum dicoba satu per satu, dan tunduk pada tingkat lisensi Anda.
 - **Data nyata:** buffer geodesik 5 km untuk 3.306 ruas jalan (sekitar 3-5 menit), lalu clip 633 ruas, cocok dengan hitungan terpisah.
@@ -77,7 +77,7 @@ Belum diuji: ArcGIS Pro versi lain, komputer lain, dan geodatabase enterprise. R
 
 ## Keamanan dan privasi
 
-- Add-in hanya menerima koneksi dari komputer yang sama (`127.0.0.1`, port 5005 atau pilihan Anda), dengan token acak per pengguna di `%USERPROFILE%\.cli-anything\arcgis-bridge.token`. Permintaan dari halaman web ditolak.
+- Add-in hanya menerima koneksi dari komputer yang sama (`127.0.0.1`, port 4004 atau pilihan Anda), dengan token acak per pengguna di `%USERPROFILE%\.cli-anything\arcgis-bridge.token`. Permintaan dari halaman web ditolak.
 - Add-in ini sendiri tidak mengirim data ke internet. Namun apa pun yang dibaca asisten (nama layer, isi atribut, teks layout) **diteruskan ke penyedia AI yang Anda pakai**. Periksa aturan instansi sebelum memakainya pada data terbatas.
 - Asisten bertindak dengan hak akses Windows Anda. Baca dulu sebelum menyetujui perintahnya.
 

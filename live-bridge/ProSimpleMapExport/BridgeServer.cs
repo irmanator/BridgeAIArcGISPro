@@ -32,7 +32,7 @@ namespace ProSimpleMapExport
     internal static partial class BridgeServer
     {
         public static int Port => BridgeSettings.Port;
-        public const string Version = "0.2.2";
+        public const string Version = "0.2.3";
         internal static readonly string BaseDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cli-anything");
         public static readonly string LogPath = Path.Combine(BaseDir, "arcgis-bridge.log");
         private static readonly string TokenPath = Path.Combine(BaseDir, "arcgis-bridge.token");
@@ -67,6 +67,7 @@ namespace ProSimpleMapExport
                 _running = true;
                 _thread = new Thread(() => Loop(listener)) { IsBackground = true, Name = "ArcGISProBridge" };
                 _thread.Start();
+                BridgeSettings.Save();
                 Log($"  listening on 127.0.0.1:{Port}");
             }
             catch (Exception ex)

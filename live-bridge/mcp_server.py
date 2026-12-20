@@ -4,7 +4,7 @@ Modified from Jasper0122/CLI-Anything-Arcgis-Pro v0.1.0 (Apache-2.0). See CHANGE
 
 Architecture:
     MCP client  --stdio JSON-RPC-->  this server  --HTTP-->  ProSimpleMapExport
-    add-in (inside ArcGIS Pro, 127.0.0.1:5005)  -->  live project (QueuedTask).
+    add-in (inside ArcGIS Pro, 127.0.0.1:4004)  -->  live project (QueuedTask).
 
 Zero third-party deps: implements the MCP stdio protocol by hand using only the
 standard library, so it runs on any Python 3 without `pip install`.
@@ -23,7 +23,7 @@ SETTINGS_PATH = os.path.join(BASE_DIR, "arcgis-bridge.json")  # written by the a
 
 def bridge_url():
     """Read on every call, so a port change in the ribbon needs no client restart."""
-    port = 5005
+    port = 4004
     try:
         with open(SETTINGS_PATH, encoding="utf-8") as f:
             port = int(json.load(f)["port"])
@@ -129,7 +129,7 @@ def handle(req):
         return ok(rid, {
             "protocolVersion": client_ver,
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "arcgis-pro-bridge", "version": "0.2.2"},
+            "serverInfo": {"name": "arcgis-pro-bridge", "version": "0.2.3"},
         })
 
     if method in ("notifications/initialized", "initialized"):

@@ -41,7 +41,7 @@ def bridge(monkeypatch, tmp_path):
     token.write_text("x" * 64)
     monkeypatch.setattr(srv, "TOKEN_PATH", str(token))
     settings = tmp_path / "s.json"
-    settings.write_text(json.dumps({"port": httpd.server_port, "enabled": True}))
+    settings.write_text(json.dumps({"port": httpd.server_port}))
     monkeypatch.setattr(srv, "SETTINGS_PATH", str(settings))
     yield seen
     httpd.shutdown()
@@ -96,4 +96,4 @@ def test_unreadable_settings_fall_back_to_the_default_port(monkeypatch, tmp_path
     if content is not None:
         f.write_text(content)
     monkeypatch.setattr(srv, "SETTINGS_PATH", str(f))
-    assert srv.bridge_url() == "http://127.0.0.1:5005/"
+    assert srv.bridge_url() == "http://127.0.0.1:4004/"

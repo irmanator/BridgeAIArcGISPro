@@ -5,7 +5,7 @@
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://schemas.esri.com/DADF/Registry file:///C:/Program%20Files/ArcGIS/Pro/bin/ArcGIS.Desktop.Framework.xsd">
 
-  <AddInInfo id="{3a1b9c4e-7d2f-4b6a-9e1c-8f5a2d3b4c6e}" version="3.2" desktopVersion="3.4">
+  <AddInInfo id="{3a1b9c4e-7d2f-4b6a-9e1c-8f5a2d3b4c6e}" version="3.3" desktopVersion="3.4">
     <Name>ArcGIS Pro Live MCP Bridge</Name>
     <Description>Lets a local AI agent (MCP) inspect and edit the open project</Description>
     <Author>Jasper0122 (original), fork contributors</Author>
@@ -36,7 +36,7 @@
         </button>
         <editBox id="ProSimpleMapExport_PortEditBox" caption="Port" className="PortEditBox" sizeString="00000000" keytip="P">
           <tooltip heading="Port">
-            Type a number from 1024 to 65535 and press Enter. The assistant picks up the change by itself.<disabledText />
+            A number from 1024 to 65535. To change it, disconnect first, type the new number, then click Connect.<disabledText />
           </tooltip>
         </editBox>
       </controls>

@@ -7,15 +7,15 @@ using ArcGIS.Desktop.Framework.Dialogs;
 
 namespace ProSimpleMapExport
 {
-    /// <summary>Port and on/off state, shared with mcp_server.py through arcgis-bridge.json.</summary>
+    /// <summary>The port, shared with mcp_server.py through arcgis-bridge.json.</summary>
     internal static class BridgeSettings
     {
-        public const int DefaultPort = 5005;
+        public const int DefaultPort = 4004;
         private static string FilePath => Path.Combine(BridgeServer.BaseDir, "arcgis-bridge.json");
-        public static int Port { get; private set; } = DefaultPort;
-        public static bool Enabled { get; private set; } = true;
+        public static int Port { get; set; } = DefaultPort;
 
-        public static bool ValidPort(int p) => p >= 1024 && p <= 65535;
+        public static bool TryParsePort(string text, out int port) =>
+            int.TryParse(text?.Trim(), out port) && port >= 1024 && port <= 65535;
 
         public static void Load()
         {
@@ -23,34 +23,32 @@ namespace ProSimpleMapExport
             {
                 if (!File.Exists(FilePath)) return;
                 using var doc = JsonDocument.Parse(File.ReadAllText(FilePath));
-                if (doc.RootElement.TryGetProperty("port", out var p) && p.TryGetInt32(out var n) && ValidPort(n)) Port = n;
-                if (doc.RootElement.TryGetProperty("enabled", out var e)) Enabled = e.ValueKind != JsonValueKind.False;
+                if (doc.RootElement.TryGetProperty("port", out var p) && TryParsePort(p.ToString(), out var n)) Port = n;
             }
             catch (Exception ex) { BridgeServer.Log("settings ignored: " + ex.Message); }
         }
 
-        public static void Save(int port, bool enabled)
-        {
-            Directory.CreateDirectory(BridgeServer.BaseDir);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(new { port, enabled }));
-            Port = port; Enabled = enabled;
-        }
+        /// <summary>Called once the bridge listens, so the MCP server always finds a working port.</summary>
+        public static void Save() => File.WriteAllText(FilePath, JsonSerializer.Serialize(new { port = Port }));
     }
 
-    /// <summary>Toggle: highlighted while the bridge accepts connections. The choice is remembered.</summary>
+    /// <summary>Connects on the port in the box, or disconnects. The bridge always connects when Pro starts.</summary>
     internal class ConnectButton : Button
     {
         protected override void OnClick()
         {
-            try
+            if (BridgeServer.IsRunning) BridgeServer.Stop();
+            else if (!BridgeSettings.TryParsePort(PortEditBox.Typed ?? BridgeSettings.Port.ToString(), out var port))
+                MessageBox.Show("The port must be a number from 1024 to 65535.", "AI Bridge");
+            else
             {
-                if (BridgeServer.IsRunning) { BridgeServer.Stop(); BridgeSettings.Save(BridgeSettings.Port, false); }
-                else { BridgeServer.Start(); BridgeSettings.Save(BridgeSettings.Port, true); }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Could not start on port {BridgeSettings.Port}: {ex.Message}\n\n" +
-                    "Another program, or a second ArcGIS Pro window, may be using this port. Try a different one.", "AI Bridge");
+                BridgeSettings.Port = port;
+                try { BridgeServer.Start(); }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Could not connect on port {port}: {ex.Message}\n\n" +
+                        "Another program, or a second ArcGIS Pro window, may be using this port. Try a different one.", "AI Bridge");
+                }
             }
             OnUpdate();
         }
@@ -63,34 +61,21 @@ namespace ProSimpleMapExport
         }
     }
 
-    /// <summary>Port number; applied with Enter.</summary>
+    /// <summary>Port number. Locked while connected; used by the next click on Connect.</summary>
     internal class PortEditBox : EditBox
     {
-        public PortEditBox() { Text = BridgeSettings.Port.ToString(); }
+        /// <summary>What the box shows now, also when Enter was not pressed. Null until the box exists.</summary>
+        internal static string Typed { get; private set; }
 
-        protected override void OnEnter()
+        public PortEditBox() { Text = Typed = BridgeSettings.Port.ToString(); Enabled = !BridgeServer.IsRunning; }
+
+        protected override void OnTextChange(string text) => Typed = text;
+
+        protected override void OnUpdate()
         {
-            int old = BridgeSettings.Port;
-            if (!int.TryParse(Text?.Trim(), out var port) || !BridgeSettings.ValidPort(port))
-            {
-                MessageBox.Show("The port must be a number from 1024 to 65535.", "AI Bridge");
-                Text = old.ToString(); return;
-            }
-            if (port == old) return;
-            bool wasRunning = BridgeServer.IsRunning;
-            try
-            {
-                BridgeServer.Stop();
-                BridgeSettings.Save(port, BridgeSettings.Enabled);
-                if (wasRunning) BridgeServer.Start();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Port {port} cannot be used: {ex.Message}", "AI Bridge");
-                try { BridgeSettings.Save(old, BridgeSettings.Enabled); if (wasRunning) BridgeServer.Start(); }
-                catch (Exception ex2) { BridgeServer.Log("could not go back to the old port: " + ex2.Message); }
-                Text = old.ToString();
-            }
+            bool on = BridgeServer.IsRunning;
+            Enabled = !on;
+            if (on && Text != BridgeSettings.Port.ToString()) Text = Typed = BridgeSettings.Port.ToString();
         }
     }
 }
