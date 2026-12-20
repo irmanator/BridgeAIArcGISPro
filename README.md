@@ -1,6 +1,6 @@
 # BridgeAIArcGISPro
 
- Kendalikan ArcGIS Pro yang **sedang terbuka** dengan kalimat biasa, lewat asisten AI seperti Claude Code, Google Antigravity, atau ChatGPT desktop.
+Atur ArcGIS Pro yang **sedang terbuka** dengan kalimat biasa. Anda mengetik permintaan ke asisten AI, lalu hasilnya langsung berubah di layar ArcGIS Pro.
 
 > "Pindahkan skala ke pojok kiri bawah peta."
 > "Font judul terlalu besar, kecilkan 1 pt."
@@ -10,56 +10,133 @@
 > "Warnai kabupaten menurut produksi padi, lima kelas."
 > "Samakan gaya semua layout dengan layout Bali."
 
-Hasilnya langsung terlihat di jendela ArcGIS Pro.
+Anda tetap bisa memakai menu ArcGIS Pro seperti biasa. Alat ini hanya menambah satu cara lagi: mengetik, bukan mengklik.
 
 *English: an ArcGIS Pro add-in plus an MCP server that let an AI assistant inspect and edit the layout and symbology of the open project. Run `install.ps1`, restart Pro, then ask your assistant to ping ArcGIS Pro.*
 
-## Yang dibutuhkan
+## Cara kerjanya, singkat
 
-- Windows dan ArcGIS Pro berlisensi. Dikembangkan dan dicoba di **ArcGIS Pro 3.5**; versi lain belum diuji.
-- Aplikasi AI yang bisa menjalankan server MCP lokal (stdio) di komputer yang sama:
+Ada tiga bagian yang saling bicara di komputer yang sama:
 
-  | Aplikasi | Status |
-  |---|---|
-  | Claude Code, Google Antigravity | Sudah dicoba |
-  | ChatGPT desktop, Codex CLI, ekstensi IDE Codex | Mendukung MCP lokal menurut OpenAI; **belum dicoba** dengan toolkit ini |
-  | ChatGPT di browser | **Tidak bisa**, hanya menerima server jarak jauh |
+1. **Aplikasi AI** (tempat Anda mengetik permintaan).
+2. **Penghubung kecil** yang dipasang oleh paket ini.
+3. **ArcGIS Pro** yang sedang terbuka, dengan satu tambahan kecil (add-in) bernama *AI Bridge*.
 
-- .NET 8 SDK, **hanya** kalau Anda membangun add-in sendiri dari kode sumber. Paket rilis sudah berisi add-in jadi.
+Anda tidak perlu memahami bagian 2 dan 3. Cukup ikuti langkah pemasangan di bawah, sekali saja.
 
-Python tidak perlu dipasang. Server memakai Python bawaan ArcGIS Pro.
+## Sebelum mulai: siapkan tiga hal
 
-## Pemasangan
+1. **Komputer Windows dengan ArcGIS Pro** berlisensi. Dikembangkan dan dicoba di ArcGIS Pro 3.5; versi lain belum diuji.
+2. **Satu aplikasi AI yang terpasang di komputer yang sama.** Pilih salah satu:
 
-1. Unduh paket rilis lalu ekstrak, atau clone repositori ini.
-2. Buka PowerShell di folder tersebut, lalu jalankan salah satu:
+   | Aplikasi AI | Status | Dipakai di langkah pemasangan sebagai |
+   |---|---|---|
+   | Claude Code (aplikasi di komputer, bukan situs web) | Sudah dicoba | `Claude` |
+   | Google Antigravity | Sudah dicoba | `Antigravity` |
+   | ChatGPT desktop, Codex CLI, ekstensi Codex di editor kode | Menurut OpenAI mendukung; **belum dicoba** dengan alat ini | `ChatGPT` |
+   | ChatGPT atau Claude yang dibuka lewat **situs web** | **Tidak bisa** | |
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Register Claude
-   ```
+   Sebagian aplikasi AI berbayar atau punya batas pemakaian gratis. Cek aturannya di situs masing-masing.
+3. **Proyek ArcGIS Pro yang bisa dibuka.** Sebaiknya **salinan** dulu, bukan proyek yang sedang dipakai bekerja.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Register Antigravity
-   ```
+Anda **tidak perlu** memasang Python atau .NET. Alat ini memakai Python bawaan ArcGIS Pro.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\install.ps1 -Register ChatGPT
-   ```
+## Pemasangan, langkah demi langkah
 
-   Pilihan `ChatGPT` berlaku untuk ChatGPT desktop, Codex CLI, dan ekstensi IDE Codex sekaligus.
+Cukup dilakukan sekali.
 
-   Untuk aplikasi lain, jalankan `install.ps1` tanpa `-Register`. Skrip menampilkan potongan konfigurasi untuk disalin.
-3. Tutup lalu buka lagi ArcGIS Pro (dengan proyek) dan aplikasi AI Anda.
-4. Minta: **"ping ArcGIS Pro"**. Kalau nama proyek Anda muncul, pemasangan berhasil.
+**Langkah 1. Unduh paket.**
+Buka halaman [Releases](https://github.com/irmanator/BridgeAIArcGISPro/releases), pilih rilis terbaru, lalu klik berkas **`BridgeAIArcGISPro-0.4.0-windows.zip`** di bagian *Assets* (sekitar 150 KB).
+Jangan klik "Source code (zip)" atau tombol hijau *Code*. Berkas itu hanya berisi kode sumber dan tidak bisa langsung dipasang.
 
-Untuk mencopot: `uninstall.ps1`.
+**Langkah 2. Ekstrak.**
+Klik kanan berkas zip yang terunduh, pilih **Extract All...** (Ekstrak semua), lalu **Extract**. Anda akan mendapat folder `BridgeAIArcGISPro`. Buka folder itu sampai terlihat berkas bernama `install.ps1`.
+
+**Langkah 3. Buka jendela perintah di folder itu.**
+Di File Explorer, klik **kotak alamat** di bagian atas jendela (tempat tertulis jalur folder), hapus isinya, ketik `powershell`, lalu tekan **Enter**. Jendela biru atau hitam akan terbuka. Itu normal.
+
+**Langkah 4. Jalankan satu perintah sesuai aplikasi AI Anda.**
+Salin **satu** baris saja, tempel di jendela tadi (klik kanan = tempel), lalu tekan **Enter**.
+
+Untuk Claude Code:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Register Claude
+```
+
+Untuk Google Antigravity:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Register Antigravity
+```
+
+Untuk ChatGPT desktop atau Codex:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Register ChatGPT
+```
+
+Kalau berhasil, tulisan terakhirnya berbunyi **Done. Restart ArcGIS Pro and your AI client...**. Kalau aplikasi AI Anda tidak ada di daftar, jalankan tanpa `-Register`: skrip menampilkan potongan pengaturan yang bisa Anda salin ke aplikasi itu.
+
+**Langkah 4b. Muncul tulisan merah?**
+Lihat bagian [Kalau ada yang tidak berjalan](#kalau-ada-yang-tidak-berjalan) di bawah.
+
+**Langkah 5. Tutup, lalu buka ulang dua aplikasi.**
+Tutup **ArcGIS Pro** sampai benar-benar hilang, lalu buka lagi dan **buka sebuah proyek**. Tutup dan buka ulang juga **aplikasi AI** Anda. Add-in hanya aktif saat ArcGIS Pro baru dibuka, jadi langkah ini tidak boleh dilewati.
+
+**Langkah 6. Cek.**
+Di ArcGIS Pro, cari tab **AI Bridge** di pita menu atas. Tombolnya harus bertuliskan **Connected**. Lalu di aplikasi AI, ketik:
+
+> ping ArcGIS Pro
+
+Kalau nama proyek Anda muncul di jawabannya, semuanya sudah tersambung.
+
+## Mencoba pertama kali
+
+Biar aman, mulai dari hal kecil di layout yang sudah ada:
+
+1. Buka sebuah **layout** di ArcGIS Pro dan biarkan tetap terlihat.
+2. Ketik: **"Tampilkan daftar layout dan elemennya."** Asisten akan menyebut nama-nama elemen (peta, judul, legenda, skala).
+3. Ketik: **"Pindahkan skala batang ke pojok kiri bawah peta."** Lihat apakah skalanya berpindah.
+4. Tidak suka hasilnya? Ketik: **"Batalkan perubahan terakhir."**
+
+Beberapa kebiasaan yang membantu:
+
+- **Sebut nama elemen persis seperti di Pro**, misalnya "Legend" atau "Scale Bar". Kalau ragu, minta dulu "tampilkan daftar elemennya".
+- **Satu permintaan, satu hal.** Perubahan kecil lebih mudah diperiksa dan dibatalkan.
+- **Simpan sendiri.** Perubahan *tidak* tersimpan otomatis. Kalau hasilnya sudah pas, simpan proyek lewat menu seperti biasa.
+- **Kalau asisten meminta izin** menjalankan sesuatu, baca dulu sebelum menyetujui.
 
 ## Tab AI Bridge di ArcGIS Pro
 
 - **Connected / Connect:** tersambung otomatis setiap ArcGIS Pro dibuka. Klik untuk memutus akses asisten, klik lagi untuk menyambung.
-- **Port:** bawaannya 4004 dan terkunci selama tersambung. Untuk menggantinya, putuskan dulu, ketik angka baru, lalu klik Connect. Asisten mengikutinya sendiri. Dua jendela Pro tidak bisa memakai port yang sama.
+- **Port:** bawaannya 4004 dan terkunci selama tersambung. Untuk menggantinya, putuskan dulu, ketik angka baru, lalu klik Connect. Asisten mengikutinya sendiri. Dua jendela Pro tidak bisa memakai port yang sama. Port itu semacam "nomor pintu" penghubung; biarkan saja kalau tidak ada masalah.
 
-## Perintah
+## Kalau ada yang tidak berjalan
+
+| Gejala | Kemungkinan penyebab dan cara mengatasi |
+|---|---|
+| Tab **AI Bridge** tidak ada di ArcGIS Pro | ArcGIS Pro belum ditutup-dibuka ulang sesudah pemasangan. Tutup sepenuhnya lalu buka lagi. Cek juga di **Project > Add-In Manager**. Kantor kadang memblokir add-in tanpa tanda tangan digital; tanyakan ke admin TI. |
+| Tombol bertuliskan **Connect**, bukan Connected | Klik sekali. Kalau gagal, ganti angka port, lalu klik lagi. |
+| Aplikasi AI menjawab tidak menemukan ArcGIS | Aplikasi AI belum dibuka ulang sesudah pemasangan, atau pilihan `-Register` di langkah 4 tidak cocok dengan aplikasi yang Anda pakai. Jalankan langkah 4 lagi dengan pilihan yang benar, lalu buka ulang aplikasi AI. |
+| Muncul **"sedang sibuk"** | ArcGIS Pro sedang menjalankan proses analisis yang lama (misalnya buffer). Tunggu sampai selesai. |
+| Jendela merah saat langkah 3 atau 4: *running scripts is disabled* | Pakai persis perintah di langkah 4, yang memuat `-ExecutionPolicy Bypass`. |
+| Jendela merah: *cannot be loaded* atau Windows menandai berkas "diblokir" | Klik kanan berkas zip yang diunduh > **Properties** > centang **Unblock** > OK, lalu ekstrak ulang. |
+| Perintah `claude` tidak dikenali (pilihan Claude) | Claude Code belum terpasang atau belum ada di PATH. Pasang dulu, atau pakai pilihan aplikasi lain. |
+
+Masih buntu? Buka bagian [Issues](https://github.com/irmanator/BridgeAIArcGISPro/issues) di halaman ini dan tulis: versi ArcGIS Pro, aplikasi AI yang dipakai, langkah yang gagal, dan pesan error yang muncul (salin teksnya). Jangan sertakan data proyek yang bersifat rahasia.
+
+Untuk mencopot, buka jendela perintah di folder paket (langkah 3), lalu jalankan:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
+```
+
+## Untuk yang ingin tahu lebih detail
+
+Bagian di bawah ini bersifat teknis. Anda boleh melewatinya.
+
+### Daftar perintah (tool)
 
 | Kelompok | Tool |
 |---|---|
@@ -75,7 +152,7 @@ Untuk mencopot: `uninstall.ps1`.
 
 Perintah layout bisa berlaku untuk beberapa atau semua layout sekaligus, dan dibatalkan sekaligus juga. Templat gaya tersimpan di `%USERPROFILE%\.cli-anything\arcgis-styles`.
 
-## Status pengujian
+### Status pengujian
 
 Diuji langsung pada versi 0.4.0 di satu komputer dengan ArcGIS Pro 3.5.3 (lisensi Advanced).
 
@@ -87,7 +164,7 @@ Diuji langsung pada versi 0.4.0 di satu komputer dengan ArcGIS Pro 3.5.3 (lisens
 
 Belum diuji: ArcGIS Pro versi lain, komputer lain, dan geodatabase enterprise. Rencana berikutnya ada di [ROADMAP.md](ROADMAP.md).
 
-## Hal yang perlu diketahui
+### Hal yang perlu diketahui
 
 - **Simpan sendiri.** Perubahan tidak disimpan otomatis. Coba dulu di salinan proyek.
 - **Membatalkan.** Minta "batalkan perubahan terakhir" (`arcgis_undo_last`). Riwayatnya hilang saat Pro ditutup, dan Ctrl+Z belum tentu berlaku.
@@ -97,19 +174,19 @@ Belum diuji: ArcGIS Pro versi lain, komputer lain, dan geodatabase enterprise. R
 - **Undo hapus elemen** dan urutan mengembalikan seluruh isi layout ke keadaan sebelum perintah itu, jadi penataan manual sesudahnya ikut hilang.
 - **Satuan.** Posisi memakai satuan halaman (biasanya mm) dari pojok kiri bawah; ukuran font dalam pt.
 
-## Keamanan dan privasi
+### Keamanan dan privasi
 
 - Add-in hanya menerima koneksi dari komputer yang sama (`127.0.0.1`, port 4004 atau pilihan Anda), dengan token acak per pengguna di `%USERPROFILE%\.cli-anything\arcgis-bridge.token`. Permintaan dari halaman web ditolak.
 - Add-in ini sendiri tidak mengirim data ke internet. Namun apa pun yang dibaca asisten (nama layer, isi atribut, teks layout) **diteruskan ke penyedia AI yang Anda pakai**. Periksa aturan instansi sebelum memakainya pada data terbatas.
 - Asisten bertindak dengan hak akses Windows Anda. Baca dulu sebelum menyetujui perintahnya.
 
-## Kalau tidak tersambung
+### Kalau tidak tersambung (teknis)
 
 1. Pastikan ArcGIS Pro terbuka dengan sebuah proyek dan tab **AI Bridge** menampilkan **Connected**.
 2. Pastikan add-in muncul di **Project > Add-In Manager**. Kebijakan kantor bisa memblokir add-in tanpa tanda tangan digital.
 3. Baca log di `%USERPROFILE%\.cli-anything\arcgis-bridge.log`.
 
-## Cara kerja
+### Cara kerja
 
 ```
 Asisten AI --MCP/stdio--> mcp_server.py --127.0.0.1--> add-in di dalam ArcGIS Pro --> proyek terbuka
@@ -117,7 +194,7 @@ Asisten AI --MCP/stdio--> mcp_server.py --127.0.0.1--> add-in di dalam ArcGIS Pr
 
 Repositori ini juga memuat CLI tanpa jendela (`cli_anything_arcgis_pro/`) dari proyek asal, untuk memproses `.aprx` di disk.
 
-## Lisensi dan asal
+### Lisensi dan asal
 
 Apache-2.0, lihat [LICENSE](LICENSE). Ini turunan dari [Jasper0122/CLI-Anything-Arcgis-Pro](https://github.com/Jasper0122/CLI-Anything-Arcgis-Pro) **v0.1.0** (commit `26a7d3e`), versi yang dirilis dengan Apache-2.0. Versi asal yang lebih baru memakai lisensi berbeda (PolyForm Noncommercial) dan kodenya **tidak** dipakai di sini; jangan menyalin kode dari sana. Daftar perubahan: [CHANGES.md](CHANGES.md).
 
