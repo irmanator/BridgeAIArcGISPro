@@ -22,8 +22,7 @@ Python tidak perlu dipasang. Server memakai Python bawaan ArcGIS Pro.
 ## Pemasangan
 
 1. Unduh paket rilis lalu ekstrak, atau clone repositori ini.
-2. Tutup ArcGIS Pro.
-3. Buka PowerShell di folder tersebut, lalu jalankan salah satu:
+2. Buka PowerShell di folder tersebut, lalu jalankan salah satu:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\install.ps1 -Register Claude
@@ -34,56 +33,64 @@ Python tidak perlu dipasang. Server memakai Python bawaan ArcGIS Pro.
    ```
 
    Untuk aplikasi lain, jalankan `install.ps1` tanpa `-Register`. Skrip menampilkan potongan konfigurasi untuk disalin.
-4. Buka ulang ArcGIS Pro (dengan proyek) dan aplikasi AI Anda.
-5. Minta: **"ping ArcGIS Pro"**. Kalau nama proyek Anda muncul, pemasangan berhasil.
+3. Tutup lalu buka lagi ArcGIS Pro (dengan proyek) dan aplikasi AI Anda.
+4. Minta: **"ping ArcGIS Pro"**. Kalau nama proyek Anda muncul, pemasangan berhasil.
 
 Untuk mencopot: `uninstall.ps1`.
+
+## Tab AI Bridge di ArcGIS Pro
+
+- **Connect / Connected:** mengizinkan atau memutus akses asisten. Pilihan terakhir diingat.
+- **Port:** ganti kalau 5005 dipakai program lain, lalu tekan Enter. Asisten mengikutinya sendiri. Dua jendela Pro tidak bisa memakai port yang sama.
 
 ## Perintah
 
 | Kelompok | Tool |
 |---|---|
 | Melihat isi | `arcgis_ping`, `arcgis_list_layouts`, `arcgis_list_elements`, `arcgis_list_layers`, `arcgis_query` |
-| Menata layout | `arcgis_move_element`, `arcgis_resize_element`, `arcgis_set_text_style`, `arcgis_open_layout` |
+| Menata layout | `arcgis_move_element`, `arcgis_resize_element`, `arcgis_set_text_style` |
 | Simbol dan label | `arcgis_set_layer_color`, `arcgis_set_layer_labels` |
 | Pengaturan lain | `arcgis_get_definition`, `arcgis_set_definition` (definisi CIM mentah, termasuk grid) |
 | Batal, simpan, ekspor | `arcgis_undo_last`, `arcgis_save_project`, `arcgis_export_layout` |
-| Peta dan analisis | `arcgis_zoom_to`, `arcgis_run_gp` |
+| Tampilan | `arcgis_open_layout`, `arcgis_open_map`, `arcgis_zoom_to` |
+| Analisis | `arcgis_run_gp`, `arcgis_gp_status` (memantau atau membatalkan proses lama) |
 
 ## Status pengujian
 
-Semua 18 tool diuji langsung di ArcGIS Pro 3.5.3 (lisensi Advanced) pada proyek uji kecil.
+Versi 0.2.2 diuji langsung di satu komputer dengan ArcGIS Pro 3.5.3 (lisensi Advanced). Ke-20 tool dipanggil.
 
-- **Geoprocessing:** Buffer, Clip, Merge, Dissolve, Intersect, Union, Erase, SpatialJoin, Project, Select, AddField, CalculateField, Statistics. Untuk Buffer, Clip, Merge, Dissolve, Intersect, Erase, dan CalculateField, luas atau panjang hasilnya dicocokkan dengan jawaban yang diketahui. `arcgis_run_gp` menerima tool lain juga, tetapi belum dicoba satu per satu, dan tetap tunduk pada tingkat lisensi Anda.
-- **Pengaman:** menimpa dan menghapus data ditolak tanpa izin khusus.
-- **Undo:** definisi layer dan elemen layout kembali persis.
+- **Geoprocessing:** Buffer, Clip, Merge, Dissolve, Intersect, Union, Erase, SpatialJoin, Project, Select, AddField, CalculateField, Statistics, ExportFeatures. Luas atau panjang hasil utama dicocokkan dengan jawaban yang diketahui. Tool lain bisa dipanggil, tetapi belum dicoba satu per satu, dan tunduk pada tingkat lisensi Anda.
+- **Data nyata:** buffer geodesik 5 km untuk 3.306 ruas jalan (sekitar 3-5 menit), lalu clip 633 ruas, cocok dengan hitungan terpisah.
+- **Pengaman:** menimpa dan menghapus data ditolak tanpa izin khusus; nama peta, layer, atau elemen yang salah ditolak dengan pesan jelas.
+- **Undo:** definisi layer dan elemen layout kembali seperti semula.
 
-Belum diuji: data besar, geodatabase enterprise, ArcGIS Pro versi lain, dan komputer lain. Rencana berikutnya ada di [ROADMAP.md](ROADMAP.md).
+Belum diuji: ArcGIS Pro versi lain, komputer lain, dan geodatabase enterprise. Rencana berikutnya ada di [ROADMAP.md](ROADMAP.md).
 
 ## Hal yang perlu diketahui
 
 - **Simpan sendiri.** Perubahan tidak disimpan otomatis. Coba dulu di salinan proyek.
 - **Membatalkan.** Minta "batalkan perubahan terakhir" (`arcgis_undo_last`). Riwayatnya hilang saat Pro ditutup, dan Ctrl+Z belum tentu berlaku.
 - **Geoprocessing tidak bisa dibatalkan.** Tool hapus/truncate diblokir dan data lama tidak ditimpa, kecuali asisten mengirim izin khusus. Ini pengaman dasar, bukan jaminan: tool lain tetap bisa mengubah data.
+- **Selama geoprocessing berjalan**, perintah lain ditolak dengan pesan "sedang sibuk" supaya tidak tereksekusi belakangan.
 - **Belum bisa** membuat elemen layout baru (legenda, skala batang, teks). Perintah warna hanya untuk layer bersimbol tunggal.
 - **Satuan.** Posisi memakai satuan halaman (biasanya mm) dari pojok kiri bawah; ukuran font dalam pt.
 
 ## Keamanan dan privasi
 
-- Add-in hanya menerima koneksi dari komputer yang sama (`127.0.0.1:5005`), dengan token acak per pengguna di `%USERPROFILE%\.cli-anything\arcgis-bridge.token`. Permintaan dari halaman web ditolak.
+- Add-in hanya menerima koneksi dari komputer yang sama (`127.0.0.1`, port 5005 atau pilihan Anda), dengan token acak per pengguna di `%USERPROFILE%\.cli-anything\arcgis-bridge.token`. Permintaan dari halaman web ditolak.
 - Add-in ini sendiri tidak mengirim data ke internet. Namun apa pun yang dibaca asisten (nama layer, isi atribut, teks layout) **diteruskan ke penyedia AI yang Anda pakai**. Periksa aturan instansi sebelum memakainya pada data terbatas.
 - Asisten bertindak dengan hak akses Windows Anda. Baca dulu sebelum menyetujui perintahnya.
 
 ## Kalau tidak tersambung
 
-1. Pastikan ArcGIS Pro terbuka dengan sebuah proyek.
+1. Pastikan ArcGIS Pro terbuka dengan sebuah proyek dan tab **AI Bridge** menampilkan **Connected**.
 2. Pastikan add-in muncul di **Project > Add-In Manager**. Kebijakan kantor bisa memblokir add-in tanpa tanda tangan digital.
 3. Baca log di `%USERPROFILE%\.cli-anything\arcgis-bridge.log`.
 
 ## Cara kerja
 
 ```
-Asisten AI --MCP/stdio--> mcp_server.py --127.0.0.1:5005--> add-in di dalam ArcGIS Pro --> proyek terbuka
+Asisten AI --MCP/stdio--> mcp_server.py --127.0.0.1--> add-in di dalam ArcGIS Pro --> proyek terbuka
 ```
 
 Repositori ini juga memuat CLI tanpa jendela (`cli_anything_arcgis_pro/`) dari proyek asal, untuk memproses `.aprx` di disk.

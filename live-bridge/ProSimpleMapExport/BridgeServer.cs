@@ -31,8 +31,8 @@ namespace ProSimpleMapExport
     /// </summary>
     internal static partial class BridgeServer
     {
-        public const int Port = 5005;
-        public const string Version = "0.2.0";
+        public static int Port => BridgeSettings.Port;
+        public const string Version = "0.2.2";
         internal static readonly string BaseDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cli-anything");
         public static readonly string LogPath = Path.Combine(BaseDir, "arcgis-bridge.log");
         private static readonly string TokenPath = Path.Combine(BaseDir, "arcgis-bridge.token");
@@ -61,10 +61,11 @@ namespace ProSimpleMapExport
                     File.WriteAllText(TokenPath, _token);
                     Log("  token created");
                 }
-                _listener = new TcpListener(IPAddress.Loopback, Port);
-                _listener.Start();
+                var listener = new TcpListener(IPAddress.Loopback, Port) { ExclusiveAddressUse = true };
+                listener.Start();
+                _listener = listener;
                 _running = true;
-                _thread = new Thread(Loop) { IsBackground = true, Name = "ArcGISProBridge" };
+                _thread = new Thread(() => Loop(listener)) { IsBackground = true, Name = "ArcGISProBridge" };
                 _thread.Start();
                 Log($"  listening on 127.0.0.1:{Port}");
             }
@@ -75,28 +76,35 @@ namespace ProSimpleMapExport
             }
         }
 
+        public static bool IsRunning => _running;
+
         public static void Stop()
         {
             _running = false;
             try { _listener?.Stop(); } catch { /* ignore */ }
+            Log("stopped");
         }
 
-        private static void Loop()
+        private static void Loop(TcpListener listener)
         {
-            while (_running)
+            while (_running && _listener == listener)
             {
-                TcpClient client = null;
-                try { client = _listener.AcceptTcpClient(); }
-                catch { if (!_running) break; else continue; }
-                try { Handle(client); }
-                catch { /* never let one request kill the loop */ }
-                finally { try { client?.Close(); } catch { } }
+                TcpClient client;
+                try { client = listener.AcceptTcpClient(); }
+                catch { Thread.Sleep(50); continue; }   // stopped, or a transient accept error
+                // One thread per request, so a long tool does not block status calls.
+                System.Threading.Tasks.Task.Factory.StartNew(() =>
+                {
+                    try { Handle(client); }
+                    catch { /* one bad request must not matter to the others */ }
+                    finally { try { client.Close(); } catch { } }
+                }, System.Threading.Tasks.TaskCreationOptions.LongRunning);
             }
         }
 
         private static void Handle(TcpClient client)
         {
-            // A stalled or oversized request must not block the single-threaded loop.
+            // A stalled or oversized request must not hold a thread forever.
             client.ReceiveTimeout = 10000; client.SendTimeout = 10000;
             var stream = client.GetStream();
 
@@ -185,6 +193,14 @@ namespace ProSimpleMapExport
 
                 object data;
                 var re = root; // capture for use inside the MCT lambdas
+                // Pro's worker thread is taken while a tool runs. Answer now instead of queueing an
+                // edit that would be applied long after the caller gave up.
+                if (command != "gp_status" && BusyJob(TimeSpan.FromSeconds(command == "ping" ? 2 : 10)) is GpJob busy)
+                {
+                    if (command == "ping")
+                        return Json(true, new { bridge = "ProSimpleMapExport", version = Version, port = Port, project = (string)null, busy = true, job_id = busy.Id, tool = busy.Tool, progress = busy.Progress }, null);
+                    return Json(false, null, $"ArcGIS Pro is busy with geoprocessing job {busy.Id} ({busy.Tool}); nothing was changed. Follow it with gp_status, then try again.");
+                }
                 switch (command)
                 {
                     case "ping":
@@ -194,7 +210,7 @@ namespace ProSimpleMapExport
                         data = QueuedTask.Run(() => (object)DoExport(re)).GetAwaiter().GetResult();
                         break;
                     case "zoom_to":
-                        data = QueuedTask.Run(() => (object)DoZoomTo(re)).GetAwaiter().GetResult();
+                        data = DoZoomTo(re).GetAwaiter().GetResult();
                         break;
                     case "query":
                         data = QueuedTask.Run(() => (object)DoQuery(re)).GetAwaiter().GetResult();
@@ -218,8 +234,10 @@ namespace ProSimpleMapExport
                     case "open_layout": data = DoOpenLayout(re).GetAwaiter().GetResult(); break;
                     case "run_gp":
                         // ExecuteToolAsync manages its own threading; do NOT wrap in QueuedTask.
-                        data = DoRunGp(re).GetAwaiter().GetResult();
+                        data = DoStartGp(re);
                         break;
+                    case "gp_status": data = DoGpStatus(re); break;
+                    case "open_map": data = DoOpenMap(re).GetAwaiter().GetResult(); break;
                     default:
                         return Json(false, null, $"unknown command: {command}");
                 }
@@ -289,33 +307,41 @@ namespace ProSimpleMapExport
             };
         }
 
-        private static object DoZoomTo(JsonElement root)
+        private static async System.Threading.Tasks.Task<object> DoZoomTo(JsonElement root)
         {
             string layerName = Str(root, "layer");
             if (string.IsNullOrWhiteSpace(layerName)) throw new Exception("missing 'layer'");
             string where = Str(root, "where");
+            FeatureLayer Find(Map m) => m?.GetLayersAsFlattenedList().OfType<FeatureLayer>().FirstOrDefault(l => Eq(l.Name, layerName));
 
-            var mv = MapView.Active;
-            if (mv == null)
-                throw new Exception("no active map view: switch to a map tab (not a layout) in ArcGIS Pro");
-
-            var map = mv.Map;
-            var layer = map.GetLayersAsFlattenedList().OfType<FeatureLayer>()
-                .FirstOrDefault(l => string.Equals(l.Name, layerName, StringComparison.OrdinalIgnoreCase));
-            if (layer == null)
-                throw new Exception($"feature layer not found in active map {map.Name}: {layerName}");
-
-            var span = TimeSpan.FromSeconds(1.5);
-            if (!string.IsNullOrWhiteSpace(where))
+            var map = await QueuedTask.Run(() =>
             {
-                var sel = layer.Select(new QueryFilter { WhereClause = where });
-                long count = sel.GetCount();
-                bool z = count > 0 && mv.ZoomToSelected(span);
-                return new { map = map.Name, layer = layer.Name, where, selected = count, zoomed = z };
+                if (!string.IsNullOrWhiteSpace(Str(root, "map"))) return PickMap(root);
+                var active = MapView.Active?.Map;
+                if (Find(active) != null) return active;
+                return Project.Current.GetItems<MapProjectItem>().Select(m => m.GetMap()).FirstOrDefault(m => Find(m) != null);
+            });
+            if (map == null) throw new Exception($"feature layer not found in any map: {layerName}");
+
+            // Always zoom in a map tab: with a layout active this would move the layout's map frame.
+            await OpenMap(map);
+            MapView mv = null;
+            for (int i = 0; i < 100 && mv == null; i++)
+            {
+                if (LayoutView.Active == null && Eq(MapView.Active?.Map?.Name, map.Name)) mv = MapView.Active;
+                else await System.Threading.Tasks.Task.Delay(100);
             }
-            var extent = layer.QueryExtent();
-            bool zoomed = mv.ZoomTo(extent, span);
-            return new { map = map.Name, layer = layer.Name, zoomed };
+            if (mv == null) throw new Exception($"map {map.Name} could not be opened in a tab");
+
+            return await QueuedTask.Run(() =>
+            {
+                var layer = Find(map) ?? throw new Exception($"feature layer not found in map {map.Name}: {layerName}");
+                var span = TimeSpan.FromSeconds(1.5);
+                if (string.IsNullOrWhiteSpace(where))
+                    return (object)new { map = map.Name, layer = layer.Name, zoomed = mv.ZoomTo(layer.QueryExtent(), span) };
+                long count = layer.Select(new QueryFilter { WhereClause = where }).GetCount();
+                return new { map = map.Name, layer = layer.Name, where, selected = count, zoomed = count > 0 && mv.ZoomToSelected(span) };
+            });
         }
 
         private static object DoQuery(JsonElement root)
@@ -325,16 +351,7 @@ namespace ProSimpleMapExport
             string where = Str(root, "where");
             int limit = IntOr(root, "limit", 50);
 
-            // Find the feature layer: requested map -> active map -> first map.
-            Map map = null;
-            string mapName = Str(root, "map");
-            if (!string.IsNullOrWhiteSpace(mapName))
-                map = Project.Current.GetItems<MapProjectItem>()
-                    .FirstOrDefault(m => string.Equals(m.Name, mapName, StringComparison.OrdinalIgnoreCase))?.GetMap();
-            map ??= MapView.Active?.Map;
-            map ??= Project.Current.GetItems<MapProjectItem>().FirstOrDefault()?.GetMap();
-            if (map == null) throw new Exception("no map available in this project");
-
+            var map = PickMap(root);
             var layer = map.GetLayersAsFlattenedList().OfType<FeatureLayer>()
                 .FirstOrDefault(l => string.Equals(l.Name, layerName, StringComparison.OrdinalIgnoreCase));
             if (layer == null) throw new Exception($"feature layer not found in map {map.Name}: {layerName}");
@@ -372,8 +389,10 @@ namespace ProSimpleMapExport
             Map map = null;
             string mapName = Str(root, "map");
             if (!string.IsNullOrWhiteSpace(mapName))
-                map = Project.Current.GetItems<MapProjectItem>()
-                    .FirstOrDefault(m => string.Equals(m.Name, mapName, StringComparison.OrdinalIgnoreCase))?.GetMap();
+            {   // a wrong name must not silently fall back to another map
+                map = Project.Current.GetItems<MapProjectItem>().FirstOrDefault(m => Eq(m.Name, mapName))?.GetMap();
+                return map ?? throw new Exception($"map not found: {mapName}");
+            }
             map ??= MapView.Active?.Map;
             map ??= Project.Current.GetItems<MapProjectItem>().FirstOrDefault()?.GetMap();
             if (map == null) throw new Exception("no map available in this project");
@@ -391,6 +410,9 @@ namespace ProSimpleMapExport
                 string type = sl.GetType().Name; string color = null; double? width = null;
                 if (sl is CIMSolidStroke ss) { color = ColorHex(ss.Color); width = ss.Width; }
                 else if (sl is CIMSolidFill sf) color = ColorHex(sf.Color);
+                else if (sl is CIMVectorMarker vm && vm.MarkerGraphics != null)   // fill color of the marker, else its outline
+                    color = vm.MarkerGraphics.Select(g => g.Symbol).OfType<CIMMultiLayerSymbol>().SelectMany(m => m.SymbolLayers ?? Array.Empty<CIMSymbolLayer>())
+                        .OrderBy(x => x is CIMSolidFill ? 0 : 1).Select(x => x is CIMSolidFill f ? ColorHex(f.Color) : x is CIMSolidStroke k ? ColorHex(k.Color) : null).FirstOrDefault(x => x != null);
                 list.Add(new { index = i, type, color, width, dash = (sl as CIMSolidStroke)?.Effects != null && (sl as CIMSolidStroke).Effects.Length > 0 ? "yes" : "no" });
             }
             return list;
@@ -487,7 +509,7 @@ namespace ProSimpleMapExport
             return new { map = map.Name, layer = fl.Name, changedSymbolLayers = changed, target, before, after = DescribeSymbolLayers(sr.Symbol?.Symbol).ToArray() };
         }
 
-        private static async System.Threading.Tasks.Task<object> DoRunGp(JsonElement root)
+        private static async System.Threading.Tasks.Task<object> DoRunGp(JsonElement root, GpJob job)
         {
             string tool = Str(root, "tool");
             if (string.IsNullOrWhiteSpace(tool))
@@ -518,14 +540,15 @@ namespace ProSimpleMapExport
             var environments = Geoprocessing.MakeEnvironmentArray(overwriteoutput: overwrite);
             var gpResult = await Geoprocessing.ExecuteToolAsync(
                 tool, valueArray, environments,
-                (System.Threading.CancellationToken?)null,
-                (GPToolExecuteEventHandler)null,
+                job.Cancel.Token,
+                (GPToolExecuteEventHandler)((ev, o) => { if (o is string m && m.Length > 0) job.Progress = m; }),
                 GPExecuteToolFlags.AddOutputsToMap);
 
             return new
             {
                 tool,
-                succeeded = !gpResult.IsFailed,
+                succeeded = !gpResult.IsFailed && !gpResult.IsCanceled,
+                canceled = gpResult.IsCanceled,
                 errorCode = gpResult.ErrorCode,
                 returnValue = gpResult.ReturnValue,
                 outputs = gpResult.Values,

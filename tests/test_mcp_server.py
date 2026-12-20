@@ -40,7 +40,9 @@ def bridge(monkeypatch, tmp_path):
     token = tmp_path / "t"
     token.write_text("x" * 64)
     monkeypatch.setattr(srv, "TOKEN_PATH", str(token))
-    monkeypatch.setattr(srv, "BRIDGE_URL", f"http://127.0.0.1:{httpd.server_port}/")
+    settings = tmp_path / "s.json"
+    settings.write_text(json.dumps({"port": httpd.server_port, "enabled": True}))
+    monkeypatch.setattr(srv, "SETTINGS_PATH", str(settings))
     yield seen
     httpd.shutdown()
     httpd.server_close()
@@ -50,7 +52,7 @@ def test_every_tool_reaches_a_command_the_addin_knows(bridge):
     source = (BRIDGE / "ProSimpleMapExport" / "BridgeServer.cs").read_text(encoding="utf-8")
     known = set(re.findall(r'case "(\w+)":', source))
     tools = rpc("tools/list")["result"]["tools"]
-    assert len({t["name"] for t in tools}) == len(tools) == 18
+    assert len({t["name"] for t in tools}) == len(tools) == 20
     for t in tools:
         assert set(t["inputSchema"]["required"]) <= set(t["inputSchema"]["properties"])
         assert rpc("tools/call", name=t["name"], arguments={})["result"]["isError"] is False
@@ -70,7 +72,7 @@ def test_errors_are_reported(bridge, monkeypatch):
     assert rpc("tools/call", name="arcgis_run_gp", arguments={})["result"]["isError"] is True
     bridge["status"] = 403
     assert "HTTP 403" in rpc("tools/call", name="arcgis_ping", arguments={})["result"]["content"][0]["text"]
-    monkeypatch.setattr(srv, "BRIDGE_URL", "http://127.0.0.1:1/")
+    Path(srv.SETTINGS_PATH).write_text('{"port": 1}')
     assert "cannot reach" in rpc("tools/call", name="arcgis_ping", arguments={})["result"]["content"][0]["text"]
     assert rpc("tools/call", name="nope")["error"]["code"] == -32601
 
@@ -86,3 +88,12 @@ def test_templates_have_no_serializer_placeholders():
                 for v in o:
                     walk(v)
         walk(json.loads(f.read_text(encoding="utf-8")))
+
+
+@pytest.mark.parametrize("content", [None, "", "{}", "[]", '{"port": "x"}'])
+def test_unreadable_settings_fall_back_to_the_default_port(monkeypatch, tmp_path, content):
+    f = tmp_path / "s.json"
+    if content is not None:
+        f.write_text(content)
+    monkeypatch.setattr(srv, "SETTINGS_PATH", str(f))
+    assert srv.bridge_url() == "http://127.0.0.1:5005/"

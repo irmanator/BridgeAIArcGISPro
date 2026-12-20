@@ -5,7 +5,7 @@
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://schemas.esri.com/DADF/Registry file:///C:/Program%20Files/ArcGIS/Pro/bin/ArcGIS.Desktop.Framework.xsd">
 
-  <AddInInfo id="{3a1b9c4e-7d2f-4b6a-9e1c-8f5a2d3b4c6e}" version="3.0" desktopVersion="3.4">
+  <AddInInfo id="{3a1b9c4e-7d2f-4b6a-9e1c-8f5a2d3b4c6e}" version="3.2" desktopVersion="3.4">
     <Name>ArcGIS Pro Live MCP Bridge</Name>
     <Description>Lets a local AI agent (MCP) inspect and edit the open project</Description>
     <Author>Jasper0122 (original), fork contributors</Author>
@@ -16,27 +16,29 @@
 
   <modules>
     <insertModule id="ProSimpleMapExport_Module" className="Module1" autoLoad="true" caption="AI Bridge">
-      <!-- A new ribbon tab to host the button -->
       <tabs>
-        <tab id="ProSimpleMapExport_Tab1" caption="AI Bridge">
+        <tab id="ProSimpleMapExport_Tab1" caption="AI Bridge" keytip="AB">
           <group refID="ProSimpleMapExport_Group1" />
         </tab>
       </tabs>
       <groups>
-        <group id="ProSimpleMapExport_Group1" caption="Layout" appearsOnAddInTab="false">
-          <button refID="ProSimpleMapExport_ExportLayoutButton" size="large" />
+        <group id="ProSimpleMapExport_Group1" caption="Connection" appearsOnAddInTab="false" keytip="CN">
+          <button refID="ProSimpleMapExport_ConnectButton" size="large" />
+          <editBox refID="ProSimpleMapExport_PortEditBox" />
         </group>
       </groups>
       <controls>
-        <button id="ProSimpleMapExport_ExportLayoutButton"
-                caption="Export PDF"
-                className="ExportLayoutButton"
-                loadOnClick="true"
-                keytip="EP">
-          <tooltip heading="Export current layout">
-            Export the active layout (or the first one) to a 300 dpi PDF.<disabledText />
+        <button id="ProSimpleMapExport_ConnectButton" caption="Connect" className="ConnectButton" loadOnClick="false" keytip="C"
+                largeImage="pack://application:,,,/ArcGIS.Desktop.Resources;component/Images/ModifyConnection32.png">
+          <tooltip heading="AI Bridge">
+            Allow AI assistants on this computer to work with the open project. Click again to disconnect.<disabledText />
           </tooltip>
         </button>
+        <editBox id="ProSimpleMapExport_PortEditBox" caption="Port" className="PortEditBox" sizeString="00000000" keytip="P">
+          <tooltip heading="Port">
+            Type a number from 1024 to 65535 and press Enter. The assistant picks up the change by itself.<disabledText />
+          </tooltip>
+        </editBox>
       </controls>
     </insertModule>
   </modules>

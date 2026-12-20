@@ -1,3 +1,4 @@
+// Modified from Jasper0122/CLI-Anything-Arcgis-Pro (Apache-2.0). See CHANGES.md.
 using ArcGIS.Desktop.Framework;
 using ArcGIS.Desktop.Framework.Contracts;
 
@@ -19,6 +20,8 @@ namespace ProSimpleMapExport
         protected override bool Initialize()
         {
             BridgeServer.Log("Module1.Initialize() called");
+            BridgeSettings.Load();
+            if (!BridgeSettings.Enabled) { BridgeServer.Log("  switched off in the ribbon; not started"); return base.Initialize(); }
             try { BridgeServer.Start(); }
             catch (System.Exception ex) { BridgeServer.Log("Module1: Start threw: " + ex.Message); }
             return base.Initialize();

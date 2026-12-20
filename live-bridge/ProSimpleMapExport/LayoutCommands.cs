@@ -8,6 +8,7 @@ using ArcGIS.Core.CIM;
 using ArcGIS.Core.Geometry;
 using ArcGIS.Desktop.Core;
 using ArcGIS.Desktop.Framework;
+using ArcGIS.Desktop.Framework.Contracts;
 using ArcGIS.Desktop.Framework.Threading.Tasks;
 using ArcGIS.Desktop.Layouts;
 using ArcGIS.Desktop.Mapping;
@@ -310,12 +311,38 @@ namespace ProSimpleMapExport
             return new { saved = task.GetAwaiter().GetResult(), project = Project.Current.Name };
         }
 
+        private static async System.Threading.Tasks.Task OnUi(Func<System.Threading.Tasks.Task> action) =>
+            await await System.Windows.Application.Current.Dispatcher.InvokeAsync(action);
+
+        private static async System.Threading.Tasks.Task<object> DoOpenMap(JsonElement root)
+        {
+            var map = await QueuedTask.Run(() => PickMap(root));
+            return new { opened = map.Name, reused = await OpenMap(map) };
+        }
+
+        /// <summary>Show the map in a tab; true when an open tab was reused.</summary>
+        private static async System.Threading.Tasks.Task<bool> OpenMap(Map map)
+        {
+            bool reused = false;
+            await OnUi(() =>
+            {
+                var open = FrameworkApplication.Panes.OfType<IMapPane>().FirstOrDefault(p => Eq(p.MapView?.Map?.Name, map.Name)) as Pane;
+                if (open == null) return FrameworkApplication.Panes.CreateMapPaneAsync(map);
+                open.Activate(); reused = true; return System.Threading.Tasks.Task.CompletedTask;
+            });
+            return reused;
+        }
+
         private static async System.Threading.Tasks.Task<object> DoOpenLayout(JsonElement root)
         {
-            var layout = await QueuedTask.Run(() => PickLayout(root));
-            var inner = await System.Windows.Application.Current.Dispatcher.InvokeAsync(() => (System.Threading.Tasks.Task)FrameworkApplication.Panes.CreateLayoutPaneAsync(layout));
-            await inner;
-            return new { opened = layout.Name };
+            var layout = await QueuedTask.Run(() => PickLayout(root)); bool reused = false;
+            await OnUi(() =>
+            {   // reuse an open tab instead of adding a second one
+                var open = FrameworkApplication.Panes.OfType<ILayoutPane>().FirstOrDefault(p => Eq(p.LayoutView?.Layout?.Name, layout.Name)) as Pane;
+                if (open == null) return FrameworkApplication.Panes.CreateLayoutPaneAsync(layout);
+                open.Activate(); reused = true; return System.Threading.Tasks.Task.CompletedTask;
+            });
+            return new { opened = layout.Name, reused };
         }
     }
 }

@@ -16,7 +16,7 @@
     <Platforms>AnyCPU</Platforms>
     <Nullable>disable</Nullable>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-    <Version>0.2.0</Version>
+    <Version>0.2.2</Version>
     <!-- keep build-machine paths out of the published binary -->
     <DebugType>none</DebugType>
     <Deterministic>true</Deterministic>

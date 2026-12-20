@@ -16,8 +16,20 @@ import urllib.request
 import urllib.error
 import os
 
-BRIDGE_URL = "http://127.0.0.1:5005/"
-TOKEN_PATH = os.path.join(os.path.expanduser("~"), ".cli-anything", "arcgis-bridge.token")
+BASE_DIR = os.path.join(os.path.expanduser("~"), ".cli-anything")
+TOKEN_PATH = os.path.join(BASE_DIR, "arcgis-bridge.token")
+SETTINGS_PATH = os.path.join(BASE_DIR, "arcgis-bridge.json")  # written by the add-in's ribbon
+
+
+def bridge_url():
+    """Read on every call, so a port change in the ribbon needs no client restart."""
+    port = 5005
+    try:
+        with open(SETTINGS_PATH, encoding="utf-8") as f:
+            port = int(json.load(f)["port"])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return f"http://127.0.0.1:{port}/"
 
 
 def _token():
@@ -35,8 +47,9 @@ def log(msg):
 def call_bridge(payload, timeout=180):
     """POST a command to the in-Pro bridge and return its parsed JSON."""
     data = json.dumps(payload).encode("utf-8")
+    url = bridge_url()
     req = urllib.request.Request(
-        BRIDGE_URL, data=data, headers={"Content-Type": "application/json", "X-Bridge-Token": _token()}
+        url, data=data, headers={"Content-Type": "application/json", "X-Bridge-Token": _token()}
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -47,8 +60,8 @@ def call_bridge(payload, timeout=180):
         return {
             "ok": False,
             "error": (
-                f"cannot reach ArcGIS Pro at {BRIDGE_URL}: {e.reason}. "
-                "Open ArcGIS Pro with a project and check that the add-in is installed."
+                f"cannot reach ArcGIS Pro at {url}: {e.reason}. "
+                "Open ArcGIS Pro with a project and check that the AI Bridge tab shows Connected."
             ),
         }
     except Exception as e:  # noqa: BLE001
@@ -62,14 +75,15 @@ _S = {"type": "string"}; _N = {"type": "number"}
 _LAYOUT = {"type": "string", "description": "Layout name (default: active/first layout)."}
 _B = {"type": "boolean"}; _I = {"type": "integer"}
 _MAP = {"type": "string", "description": "Map name (default: active map, else the first one)."}
+_WAIT = {"type": "number", "description": "Seconds to wait before answering (default 45, maximum 120)."}
 
 CORE_TOOLS = [
     _tool("arcgis_ping", "State of the open ArcGIS Pro project: name, maps, layouts, active map/layout. Call this first.", {}),
     _tool("arcgis_export_layout", "Export a layout of the open project to PDF. Returns path and size.", {
         "out": {"type": "string", "description": r"Absolute PDF path, e.g. C:\temp\map.pdf"},
         "layout": _LAYOUT, "dpi": {"type": "integer", "description": "Resolution (default 300)."}}, ["out"]),
-    _tool("arcgis_zoom_to", "Zoom the active map view to a feature layer. With 'where', select the matching features and zoom to them. Needs a map tab to be active, not a layout.", {
-        "layer": _S, "where": {"type": "string", "description": "Optional SQL, e.g. \"POP > 1000\"."}}, ["layer"]),
+    _tool("arcgis_zoom_to", "Open the map tab that holds a feature layer and zoom to it. With 'where', select the matching features and zoom to them. Layouts are not affected.", {
+        "layer": _S, "where": {"type": "string", "description": "Optional SQL, e.g. \"POP > 1000\"."}, "map": _MAP}, ["layer"]),
     _tool("arcgis_query", "Read attribute rows (no geometry) of a feature layer.", {
         "layer": _S, "where": {"type": "string", "description": "Optional SQL where clause."}, "map": _MAP,
         "limit": {"type": "integer", "description": "Maximum rows (default 50, 0 = no limit)."}}, ["layer"]),
@@ -80,10 +94,13 @@ CORE_TOOLS = [
         "width": {"type": "number", "description": "Points."},
         "dash": {"type": "string", "enum": ["solid", "dotted", "dashed"]},
         "symbol_layer_index": _I, "map": _MAP}, ["layer", "color"]),
-    _tool("arcgis_run_gp", "Run a geoprocessing tool, e.g. tool='analysis.Buffer', params=['C:/d.gdb/roads','C:/d.gdb/roads_buf','100 Meters']. Outputs are added to the map. NOT covered by undo_last. Existing outputs are kept unless overwrite=true; delete/truncate tools need allow_destructive=true. Set either one only after the user agreed.", {
+    _tool("arcgis_run_gp", "Run a geoprocessing tool, e.g. tool='analysis.Buffer', params=['C:/d.gdb/roads','C:/d.gdb/roads_buf','100 Meters']. Outputs are added to the map. NOT covered by undo_last. If the result says running=true, follow it with arcgis_gp_status; do not start it again. Existing outputs are kept unless overwrite=true; delete/truncate tools need allow_destructive=true. Set either one only after the user agreed.", {
         "tool": {"type": "string", "description": "toolbox.Tool, e.g. analysis.Buffer, management.Dissolve, sa.Slope"},
         "params": {"type": "array", "items": {"type": "string"}, "description": "Positional parameters in the tool's order. Use full dataset paths; layer names are unreliable here."},
-        "overwrite": _B, "allow_destructive": _B}, ["tool", "params"]),
+        "overwrite": _B, "allow_destructive": _B, "wait_seconds": _WAIT}, ["tool", "params"]),
+    _tool("arcgis_gp_status", "Follow a geoprocessing job that arcgis_run_gp reported as still running: returns its result once finished. cancel=true stops it. Without job_id, lists the jobs of this Pro session.", {
+        "job_id": _I, "cancel": _B, "wait_seconds": _WAIT}),
+    _tool("arcgis_open_map", "Open a map in a view tab.", {"map": _MAP}),
 ]
 
 LAYOUT_TOOLS = [
@@ -112,7 +129,7 @@ def handle(req):
         return ok(rid, {
             "protocolVersion": client_ver,
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "arcgis-pro-bridge", "version": "0.2.0"},
+            "serverInfo": {"name": "arcgis-pro-bridge", "version": "0.2.2"},
         })
 
     if method in ("notifications/initialized", "initialized"):
@@ -134,6 +151,8 @@ def handle(req):
             "arcgis_zoom_to": "zoom_to",
             "arcgis_query": "query",
             "arcgis_run_gp": "run_gp",
+            "arcgis_gp_status": "gp_status",
+            "arcgis_open_map": "open_map",
             "arcgis_list_layers": "list_layers",
             "arcgis_set_layer_color": "set_layer_color",
             "arcgis_list_layouts": "list_layouts",
@@ -187,7 +206,7 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8")
     except Exception:
         pass
-    log(f"started, bridging to {BRIDGE_URL}")
+    log(f"started, bridging to {bridge_url()}")
     for raw in sys.stdin:
         line = raw.strip()
         while line and ord(line[0]) in _BOM_CODEPOINTS:

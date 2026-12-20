@@ -7,6 +7,8 @@ Fokus: menata layout ArcGIS Pro dengan bahasa sehari-hari. Urutan menunjukkan pr
 - [x] Undo, simpan, ekspor PDF
 - [x] Geoprocessing dengan pengaman timpa dan hapus
 - [x] Installer untuk Claude Code dan Antigravity
+- [x] Tab AI Bridge: Connect dan port
+- [x] Proses lama bisa dipantau dan dibatalkan
 
 ## 0.3: layout lengkap
 - [ ] Tambah elemen: teks, legenda, skala batang, arah utara, garis, gambar
@@ -23,4 +25,4 @@ Fokus: menata layout ArcGIS Pro dengan bahasa sehari-hari. Urutan menunjukkan pr
 - [ ] Uji di ArcGIS Pro 3.4 dan 3.6, serta di komputer lain
 - [ ] Uji langsung otomatis yang bisa dijalankan kontributor
 - [ ] Add-in bertanda tangan digital
-- [ ] Geoprocessing lama: laporan kemajuan dan pembatalan (batas tunggu klien kini 3 menit)
+- [ ] Beberapa jendela Pro sekaligus

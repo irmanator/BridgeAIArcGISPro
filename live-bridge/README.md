@@ -1,7 +1,8 @@
 # Live bridge (developer notes)
 
 - `ProSimpleMapExport/`: the add-in (.NET 8, ArcGIS Pro SDK assemblies from the local Pro install).
-  `BridgeServer.cs` is the loopback server and core commands, `LayoutCommands.cs` the layout, CIM and undo commands.
+  `BridgeServer.cs` is the loopback server and core commands, `GpJobs.cs` geoprocessing jobs, `Ribbon.cs` the Connect and Port controls,
+  `LayoutCommands.cs` the layout, CIM and undo commands.
 - `mcp_server.py`: stdio MCP server, standard library only.
 - `templates/`: CIM patches for `arcgis_set_definition` with `merge=true`.
 
